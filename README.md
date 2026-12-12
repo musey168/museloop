@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/banner-dark.svg">
+  <img alt="museloop：Agent 调度层" src="images/banner.svg" width="100%">
+</picture>
+
 # museloop
 
 Agent 调度层：盯看板、捡任务，把活派给 Codex CLI 在隔离的 worktree 里执行，
@@ -42,4 +47,4 @@ English version: [README.en.md](README.en.md)
 
 ## 许可证
 
-MIT，见 [LICENSE](LICENSE)。作者：musey。
+[MIT](LICENSE) © musey

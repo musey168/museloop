@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/banner-en-dark.svg">
+  <img alt="museloop: an agent scheduling layer" src="images/banner-en.svg" width="100%">
+</picture>
+
 # museloop
 
 An Agent scheduling layer: it watches the board, picks up tasks,
@@ -46,4 +51,4 @@ opens the pull request, handles the feedback, and moves on to the next task.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Author: musey.
+[MIT](LICENSE) © musey
