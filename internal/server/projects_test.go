@@ -117,6 +117,55 @@ func TestProjectArchiveOverHTTP(t *testing.T) {
 	}
 }
 
+// 项目详情 / 归档与列表共用同一套字段：脚本与界面只解析一种形状（#126）。
+func TestProjectDetailAndListShareShape(t *testing.T) {
+	ts, st := newIssueServer(t)
+	seedProject(t, st, "museloop", "主项目", 10, "https://github.com/musey168/museloop")
+	seedProjectIssue(t, st, "1", "museloop", "done", "")
+
+	// 详情与列表同一套字段（在跑数、今日成本、预算余量），界面与脚本不必分两套解析。
+	status, detail := getJSON(t, ts.URL+"/api/v1/projects/museloop")
+	if status != http.StatusOK {
+		t.Fatalf("项目详情状态码 = %d，期望 200", status)
+	}
+	_, list := getJSON(t, ts.URL+"/api/v1/projects")
+	item := projectByID(t, list, "museloop")
+	for key, want := range item {
+		got, ok := detail[key]
+		if !ok {
+			t.Errorf("项目详情缺少列表里的字段 %q：%#v", key, detail)
+			continue
+		}
+		if !equalJSONValue(got, want) {
+			t.Errorf("项目详情字段 %q = %#v，列表为 %#v", key, got, want)
+		}
+	}
+
+	// 归档返回体同样带聚合字段。
+	status, archived := postJSON(t, ts.URL+"/api/v1/projects/museloop/archive", "")
+	if status != http.StatusOK {
+		t.Fatalf("归档状态码 = %d，期望 200", status)
+	}
+	for _, key := range []string{"issue_count", "running_count", "cost_today_usd", "budget_remaining_usd", "repos", "braked"} {
+		if _, ok := archived[key]; !ok {
+			t.Errorf("归档响应缺少字段 %q：%#v", key, archived)
+		}
+	}
+}
+
+// equalJSONValue 比较两个 JSON 解出来的值（数组/对象逐层比）。
+func equalJSONValue(a, b any) bool {
+	ab, err := json.Marshal(a)
+	if err != nil {
+		return false
+	}
+	bb, err := json.Marshal(b)
+	if err != nil {
+		return false
+	}
+	return string(ab) == string(bb)
+}
+
 func TestProjectNotFoundOverHTTP(t *testing.T) {
 	ts, _ := newIssueServer(t)
 	status, body := getJSON(t, ts.URL+"/api/v1/projects/nope")

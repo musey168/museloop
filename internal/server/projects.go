@@ -14,14 +14,6 @@ type projectListResponse struct {
 	Projects []store.ProjectSummary `json:"projects"`
 }
 
-// projectDetail 是项目详情：项目本身 + 绑定仓库。
-type projectDetail struct {
-	store.Project
-	Repos       []store.ProjectRepo `json:"repos"`
-	Braked      bool                `json:"braked"`
-	BrakeReason string              `json:"brake_reason,omitempty"`
-}
-
 // projectBrake 用真实账本给出某项目的刹车状态；未接刹车或评估失败按未刹车处理。
 func (e *Engine) projectBrake(ctx context.Context, p store.Project) (bool, string) {
 	if e.brake == nil {
@@ -98,18 +90,7 @@ func (e *Engine) handleProjectDetail(w http.ResponseWriter, r *http.Request, id 
 			"状态库尚未就绪，暂时查不到项目", "先运行 musey serve 启动引擎"))
 		return
 	}
-	p, repos, err := e.st.GetProject(r.Context(), id)
-	if errors.Is(err, store.ErrProjectNotFound) {
-		WriteError(w, NewAPIError(CatNotFound, "project_not_found",
-			"项目不存在："+id, "先运行 musey project list 查看现有项目标识"))
-		return
-	}
-	if err != nil {
-		WriteError(w, err)
-		return
-	}
-	b, reason := e.projectBrake(r.Context(), p)
-	WriteJSON(w, http.StatusOK, projectDetail{Project: p, Repos: repos, Braked: b, BrakeReason: reason})
+	e.writeProjectSummary(w, r, id)
 }
 
 // handleProjectArchive 处理 POST /api/v1/projects/{id}/archive：只归档不删，历史保留。
@@ -137,13 +118,26 @@ func (e *Engine) handleProjectArchive(w http.ResponseWriter, r *http.Request, id
 		WriteError(w, err)
 		return
 	}
-	p, repos, err := e.st.GetProject(r.Context(), id)
+	e.writeProjectSummary(w, r, id)
+}
+
+// writeProjectSummary 写出单个项目，字段与列表项完全一致（同一 store.ProjectSummary），
+// 命令行 --json 与界面因此只需解析一种形状。
+func (e *Engine) writeProjectSummary(w http.ResponseWriter, r *http.Request, id string) {
+	sums, err := e.st.ListProjects(r.Context(), true)
 	if err != nil {
 		WriteError(w, err)
 		return
 	}
-	b, reason := e.projectBrake(r.Context(), p)
-	WriteJSON(w, http.StatusOK, projectDetail{Project: p, Repos: repos, Braked: b, BrakeReason: reason})
+	for _, sum := range sums {
+		if sum.ID == id {
+			sum.Braked, sum.BrakeReason = e.projectBrake(r.Context(), sum.Project)
+			WriteJSON(w, http.StatusOK, sum)
+			return
+		}
+	}
+	WriteError(w, NewAPIError(CatNotFound, "project_not_found",
+		"项目不存在："+id, "先运行 musey project list 查看现有项目标识"))
 }
 
 // isTruthy 接受 1/true/yes 视为真。
