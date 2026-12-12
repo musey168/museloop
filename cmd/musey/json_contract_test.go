@@ -527,6 +527,47 @@ func TestCLIInboxRerunMissingNoteMatchesAPI(t *testing.T) {
 	}
 }
 
+// 空白标题是校验错（422 title_required），由接口判定；CLI 不在本地另造 bad_request 说法（#126）。
+func TestCLIIssueAddBlankTitleMatchesAPI(t *testing.T) {
+	bin := buildMuseyBinary(t)
+	addr, _ := startInboxEngine(t)
+	base := "http://" + addr
+
+	env := append(os.Environ(), "HOME="+t.TempDir())
+	cmd := exec.Command(bin, "issue", "add", "   ", "--addr", addr, "--json")
+	cmd.Dir, cmd.Env = t.TempDir(), env
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	code := 0
+	if err := cmd.Run(); err != nil {
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) {
+			t.Fatalf("运行 musey 失败：%v", err)
+		}
+		code = ee.ExitCode()
+	}
+	if code != 1 {
+		t.Fatalf("空白标题应退出 1，得到 %d：%s", code, stdout.String())
+	}
+
+	resp, err := http.Post(base+"/api/v1/issues", "application/json", strings.NewReader(`{"title":"  "}`))
+	if err != nil {
+		t.Fatalf("POST /api/v1/issues 失败：%v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	apiBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("接口应回 422，得到 %d：%s", resp.StatusCode, apiBody)
+	}
+	samePayload(t, stdout.Bytes(), apiBody)
+	if !strings.Contains(string(apiBody), "title_required") {
+		t.Errorf("错误码应是 title_required：%s", apiBody)
+	}
+}
+
 // run watch --json：每行一条运行详情 JSON（与 GET /api/v1/runs/{id} 同形），终态后退出。
 func TestCLIRunWatchJSONLines(t *testing.T) {
 	bin := buildMuseyBinary(t)

@@ -1098,8 +1098,8 @@ func runIssueAdd(args []string) {
 			parts = append(parts, args[i])
 		}
 	}
-	title := strings.TrimSpace(strings.Join(parts, " "))
-	if title == "" {
+	title := strings.Join(parts, " ")
+	if len(parts) == 0 {
 		failUsage(args, "建票缺少标题", "musey issue add \"<标题>\" [--json]")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
