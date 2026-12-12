@@ -106,6 +106,8 @@ func (e *Engine) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/projects", e.handleProjectList)
 	mux.HandleFunc("/api/v1/projects/", e.handleProjectRoute)
 	mux.HandleFunc("/api/v1/costs/brake", e.handleCostBrake)
+	mux.HandleFunc("/api/v1/inbox", e.handleInboxList)
+	mux.HandleFunc("/api/v1/inbox/", e.handleInboxRoute)
 	mux.HandleFunc("/api/v1/workspaces", e.handleWorkspaceList)
 	mux.HandleFunc("/api/v1/workspaces/clean", e.handleWorkspaceClean)
 	mux.HandleFunc("/api/v1/roles", e.handleRoleList)
