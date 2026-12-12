@@ -2,8 +2,8 @@
 
 ## 背景
 
-票上带的是 GitHub / GitLab 的仓库地址，但开 `git worktree` 需要本机有该仓库的 checkout。
-本机现有多个仓库检出（`~/Desktop/Musey-Work`、`~/Desktop/museloop` 等）。
+票上带的是 GitHub / GitLab 的仓库地址，但开 `git worktree` 需要节点上有该仓库的 checkout。
+节点上现有多个仓库检出（`~/Desktop/Musey-Work`、`~/Desktop/museloop` 等）。
 
 ## 决定
 
@@ -24,13 +24,13 @@ repos:
 派工时拿票里的仓库地址去匹配 remote：
 
 - 匹配上 → 在那个 checkout 上 `git worktree add`
-- 匹配不上 → **不派工**，把票打回并说明"本机没有这个仓库的检出，在 `repos:` 里加一条"
+- 匹配不上 → **不派工**，把票打回并说明"节点上没有这个仓库的检出，在 `repos:` 里加一条"
 
 ## 后果
 
-- 不做全盘自动扫描（会扫到无关仓库，是魔法）；不做每票单独配本地路径（维护成本翻倍）。
+- 不做全盘自动扫描（会扫到无关仓库，是魔法）；不做每票单独配绝对路径（维护成本翻倍）。
 - 票的仓库地址要与 checkout 的 remote URL 对得上：GitHub 用 `https://github.com/owner/repo` 或 SSH 形式都要能归一化后匹配。
-- 本机 checkout 不在 remote 上（本地新建仓库）也能用：匹配失败但路径唯一时可退化为"路径里含仓库名"，匹配仍失败则报错，绝不猜。
+- 节点 checkout 不在 remote 上（自行新建仓库）也能用：匹配失败但路径唯一时可退化为"路径里含仓库名"，匹配仍失败则报错，绝不猜。
 
 ## 参考
 

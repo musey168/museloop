@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库、真实 SQLite 与假 driver 验证生产派工闸、
+// @requires-live 依赖节点 git：用真实仓库、真实 SQLite 与假 driver 验证生产派工闸、
 // 起回合失败上限与资源探针缓存，不用 mock 兜底。
 package scheduler
 

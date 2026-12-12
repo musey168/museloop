@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Client 指向本机引擎。
+// Client 指向引擎进程。
 type Client struct {
 	base string
 	hc   *http.Client

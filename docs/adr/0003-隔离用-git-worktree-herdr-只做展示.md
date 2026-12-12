@@ -5,7 +5,7 @@
 museloop 的隔离层沿用 Sortie 的形态：目录 `workspace.root/<工单号>` + 四个生命周期钩子。
 问题是要不要让引擎去调用 herdr 的 worktree 能力来开/收 worktree。
 
-已核实（本机实测，2026-12-11）：
+已核实（实测，2026-12-11）：
 
 - herdr app 有官方 worktree mod：`~/.config/herdr-app/mods/worktree/main.js`（411 行）。
   菜单入口齐全：全局菜单 `mods/menu/main.js:67-68`「New worktree / Open worktree / Remove worktree」，
@@ -17,8 +17,8 @@ museloop 的隔离层沿用 Sortie 的形态：目录 `workspace.root/<工单号
 - space 本身就是 worktree 的展示层：`mods/menu/main.js:16` 写明 space 的 checkout 状态为
   `main`（主检出）/ `linked`（linked worktree）/ `null`（非 git）。
 - herdr 的 worktree mod 默认建在 `~/.herdr/worktrees/<仓库名>/<分支名>`
-  （`worktree/main.js:18` 读 `worktrees.directory`，本机 `settings.json` 未配置），
-  与本机现用约定 `~/Desktop/mwt/<票号>` 不同。
+  （`worktree/main.js:18` 读 `worktrees.directory`，节点的 `settings.json` 未配置），
+  与现用约定 `~/Desktop/mwt/<票号>` 不同。
 
 ## 决定
 
@@ -32,7 +32,7 @@ museloop 的隔离层沿用 Sortie 的形态：目录 `workspace.root/<工单号
 
 不试图调用 herdr 的 worktree 功能（无可编程入口），不让 herdr 参与 checkout 生命周期。
 
-目录约定沿用本机现状：`workspace.root` 默认 `~/Desktop/mwt`，子目录名 = 工单号，
+目录约定沿用现状：`workspace.root` 默认 `~/Desktop/mwt`，子目录名 = 工单号，
 分支名 `feat-<工单号>-<slug>`（与 `~/Desktop/mwt/102` → `feat-102-brand-batch2` 一致）。
 
 ## 后果

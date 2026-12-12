@@ -16,7 +16,7 @@ import (
 	"github.com/musey168/museloop/internal/store"
 )
 
-// ListenAddr 是固定的监听地址：只绑本机回环，配置文件改不动它。
+// ListenAddr 是固定的监听地址：只绑回环地址，配置文件改不动它。
 const ListenAddr = "127.0.0.1:7878"
 
 // Engine 持有引擎的运行时状态，供健康探针读取。

@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库与真实 storage 跑「认领→工作区→回合→交接产出」闭环，不用 mock。
+// @requires-live 依赖节点 git：用真实仓库与真实 storage 跑「认领→工作区→回合→交接产出」闭环，不用 mock。
 package harness_test
 
 import (
@@ -25,7 +25,7 @@ func runGit(t *testing.T, dir string, args ...string) {
 	}
 }
 
-// newRepo 建一个带一次提交的真实 git 仓库，作为本机已有 checkout。
+// newRepo 建一个带一次提交的真实 git 仓库，作为节点已有 checkout。
 func newRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()

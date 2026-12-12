@@ -13,7 +13,7 @@ import (
 	"github.com/musey168/museloop/internal/tracker"
 )
 
-// managedState 是本机状态到 GitLab 表示（受管标签 + open/closed）的映射。
+// managedState 是引擎状态到 GitLab 表示（受管标签 + open/closed）的映射。
 // 只操作 museloop: 前缀的标签，其他标签一律不碰。
 //
 // 写回思路（受管标签解析、标签大小写不敏感去重、state_event 与标签分开执行以避免 GitLab

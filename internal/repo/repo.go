@@ -1,4 +1,4 @@
-// Package repo 把票上的仓库地址落到本机已有的 checkout：配置声明 checkout，
+// Package repo 把票上的仓库地址落到节点已有的 checkout：配置声明 checkout，
 // 引擎读每个 checkout 的 git remote，按归一化地址匹配票（ADR 0014）；
 // 再按项目绑定反查归属项目，同一 checkout 冲突时按项目注册顺序取第一个并告警（ADR 0019）。
 package repo
@@ -15,14 +15,14 @@ import (
 	"strings"
 )
 
-// Spec 是 repos: 配置里的一条：本机已有的 checkout 声明。
+// Spec 是 repos: 配置里的一条：节点已有的 checkout 声明。
 type Spec struct {
-	Path          string // 本机 checkout 目录（~ 已展开）
+	Path          string // 节点 checkout 目录（~ 已展开）
 	Name          string // 可选，人类可读名；空则用目录名
 	DefaultBranch string // 可选，默认分支
 }
 
-// Checkout 是一个已加载的本机 checkout。Remotes 原样保留，匹配时才归一化。
+// Checkout 是一个已加载的节点 checkout。Remotes 原样保留，匹配时才归一化。
 type Checkout struct {
 	Path          string
 	Name          string
@@ -43,14 +43,14 @@ type Located struct {
 	ProjectID string
 }
 
-// NotLocatedError 表示票上的仓库地址在本机没有对应 checkout，用于把票打回。
+// NotLocatedError 表示票上的仓库地址在节点上没有对应 checkout，用于把票打回。
 type NotLocatedError struct {
 	Remote     string // 票上原样的仓库地址
 	Normalized string // 归一化后的地址
 }
 
 func (e *NotLocatedError) Error() string {
-	return fmt.Sprintf("本机没有仓库 %q 的检出（归一化地址 %s）；请在 repos: 里加一条指向该仓库的 checkout", e.Remote, e.Normalized)
+	return fmt.Sprintf("节点上没有仓库 %q 的检出（归一化地址 %s）；请在 repos: 里加一条指向该仓库的 checkout", e.Remote, e.Normalized)
 }
 
 // Locator 按配置顺序持有已加载的 checkout，并建好 remote→checkout 与 checkout→项目的反查表。
@@ -62,7 +62,7 @@ type Locator struct {
 }
 
 // Load 读入配置声明的 checkout、读取每个的 git remote，并按项目绑定建反查表。
-// checkout 路径不是本机 git 仓库时报错（配置错误要暴露，不静默）。
+// checkout 路径不是节点 git 仓库时报错（配置错误要暴露，不静默）。
 func Load(ctx context.Context, specs []Spec, bindings []ProjectBinding) (*Locator, error) {
 	l := &Locator{byRemote: map[string]int{}, byPath: map[string]string{}}
 	for _, s := range specs {
@@ -72,7 +72,7 @@ func Load(ctx context.Context, specs []Spec, bindings []ProjectBinding) (*Locato
 		abs := cleanPath(s.Path)
 		remotes, err := readRemotes(ctx, abs)
 		if err != nil {
-			return nil, fmt.Errorf("读取 checkout %s 的 git remote 失败：%w（确认该路径是本机 git 仓库）", abs, err)
+			return nil, fmt.Errorf("读取 checkout %s 的 git remote 失败：%w（确认该路径是节点 git 仓库）", abs, err)
 		}
 		name := s.Name
 		if name == "" {
@@ -120,7 +120,7 @@ func (l *Locator) buildProjects(bindings []ProjectBinding) {
 	}
 }
 
-// Locate 用票上的仓库地址定位本机 checkout；命中返回源仓库与归属项目，未命中返回 *NotLocatedError。
+// Locate 用票上的仓库地址定位节点 checkout；命中返回源仓库与归属项目，未命中返回 *NotLocatedError。
 func (l *Locator) Locate(remoteURL string) (Located, error) {
 	key := NormalizeRemote(remoteURL)
 	if key == "" {

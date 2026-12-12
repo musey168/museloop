@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：从真实 museloop.yaml 的 repos: 配置走到定位，不用 mock。
+// @requires-live 依赖节点 git：从真实 museloop.yaml 的 repos: 配置走到定位，不用 mock。
 package repo_test
 
 import (

@@ -174,7 +174,7 @@ func TestResourceProbeThresholds(t *testing.T) {
 }
 
 // 真实探针冒烟：默认走 sysctl/memory_pressure，不 panic；若判定刹车则原因非空。
-// 不断言具体 ok 值，避免测试随本机内存状况抖动。
+// 不断言具体 ok 值，避免测试随节点内存状况抖动。
 func TestHostResourceProbeReal(t *testing.T) {
 	ok, reason := NewHostResourceProbe(ResourceThresholds{})()
 	if !ok && reason == "" {

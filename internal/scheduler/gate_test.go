@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git 与 sh：用真实仓库、真实存储跑「门禁通过/失败→续跑重试→上限标失败」，
+// @requires-live 依赖节点 git 与 sh：用真实仓库、真实存储跑「门禁通过/失败→续跑重试→上限标失败」，
 // 不 mock 命令执行，全部看真实退出码。
 package scheduler
 

@@ -2,9 +2,9 @@
 
 ## 背景
 
-museloop 是本地单用户的 agent 调度引擎，跑在 Musey 的 8GB Mac 上，硬约束是：
+museloop 是单用户的 agent 调度引擎，跑在 Musey 的 8GB Mac 上，硬约束是：
 
-- 不用 Docker，一切在本机跑
+- 不用 Docker，一切在节点上跑
 - 不引入常驻外部服务（守护进程、端口、凭据、升级路径）
 - 4~6 个 agent 并发，每秒写量在 0.1 次的量级
 - 需要留痕：issue 快照、run 记录、事件流、成本账、产物元数据
@@ -35,7 +35,7 @@ SQLite 文件不会因为删行自动缩小，需要定期 `VACUUM INTO` 或 `au
 
 ## 理由
 
-1. **并发写上限不是瓶颈。** SQLite WAL 的限制是同一时刻一个写者，但本机实测
+1. **并发写上限不是瓶颈。** SQLite WAL 的限制是同一时刻一个写者，但实测
    6 进程并发写 = 3.3 万事务/秒、零 SQLITE_BUSY；实际负载 0.1 写/秒，低 3~4 个数量级。
    不设 `busy_timeout` 时 4~6 写者会丢 54%~67% 事务——这是静默丢数据，不是性能问题。
 2. **嵌入式是核心优势。** PG/MySQL 要守护进程 + 端口 + 凭据 + 升级路径，正好撞在 8GB 内存这条线上。
@@ -47,10 +47,10 @@ SQLite 文件不会因为删行自动缩小，需要定期 `VACUUM INTO` 或 `au
 ## 后果
 
 - 单用户单进程假设一旦破，迁移成本要提前评估。换库的目标是 PostgreSQL，不是 MySQL。
-- 触发换库的条件：单用户单进程假设被打破，或写入量超出单机 WAL 的承受范围。
+- 触发换库的条件：单用户单进程假设被打破，或写入量超出单节点 WAL 的承受范围。
 
 ## 参考
 
 - Sortie `docs/decisions/0002-use-sqlite-for-persistence.md`
 - Sortie `internal/storage/sqlite/store.go:39,51,66`、`internal/storage/sqlite/migrate.go:18-56`
-- 本机实测脚本 `/tmp/sqlitebench/w.py`
+- 实测脚本 `/tmp/sqlitebench/w.py`

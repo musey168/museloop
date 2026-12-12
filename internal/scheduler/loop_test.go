@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实 SQLite、真实仓库与假 driver 驱动主循环，
+// @requires-live 依赖节点 git：用真实 SQLite、真实仓库与假 driver 驱动主循环，
 // 验证「自动认领派工、回收读交接推进、单跳指标、单线程串行」。不用 mock。
 package scheduler
 

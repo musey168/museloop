@@ -366,7 +366,7 @@ func runServe() {
 	srv := &http.Server{Handler: engine.Handler()}
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- srv.Serve(ln) }()
-	fmt.Printf("musey 引擎已启动：监听 %s（只绑本机回环），健康探针 GET /api/v1/health\n", server.ListenAddr)
+	fmt.Printf("musey 引擎已启动：监听 %s（只绑回环地址），健康探针 GET /api/v1/health\n", server.ListenAddr)
 
 	fatal := false
 	select {
@@ -487,7 +487,7 @@ func newDispatchLimiter(cfg *config.Config) *scheduler.Limiter {
 }
 
 // startDispatchLoop 起自动派工主循环（#84）：同步 → 认领 → 派工 → 回收。
-// 缺模型凭据或本机 checkout 时返回 started=false，由调用方降级为仅心跳（不派工也不退出）。
+// 缺模型凭据或节点 checkout 时返回 started=false，由调用方降级为仅心跳（不派工也不退出）。
 // 起成功后返回的 done 在主循环收尾退出时关闭，供 serve 在停机时等待在飞派工收完（有上限）。
 func startDispatchLoop(ctx context.Context, cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table, limiter *scheduler.Limiter) (bool, <-chan struct{}, error) {
 	provider, env, ok := codexProviderFromEnv()
@@ -497,10 +497,10 @@ func startDispatchLoop(ctx context.Context, cfg *config.Config, st *store.Store,
 	}
 	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
 	if err != nil {
-		return false, nil, fmt.Errorf("加载本机 checkout 失败：%w", err)
+		return false, nil, fmt.Errorf("加载节点 checkout 失败：%w", err)
 	}
 	if len(loc.Checkouts()) == 0 {
-		fmt.Fprintln(os.Stderr, "提示：配置里没有本机 checkout（repos），自动派工未启用。在 museloop.yaml 里声明 repos 后再重启。")
+		fmt.Fprintln(os.Stderr, "提示：配置里没有节点 checkout（repos），自动派工未启用。在 museloop.yaml 里声明 repos 后再重启。")
 		return false, nil, nil
 	}
 	cwd, _ := os.Getwd()
@@ -558,7 +558,7 @@ func startDispatchLoop(ctx context.Context, cfg *config.Config, st *store.Store,
 }
 
 // githubReposForLoop 推导主循环要同步的 GitHub 源（#84）：owner/repo 既从已注册项目的
-// default_repo / project_repos 推导，也从本机 checkout 的 git remote 推导（覆盖单仓库、
+// default_repo / project_repos 推导，也从节点 checkout 的 git remote 推导（覆盖单仓库、
 // 未登记项目的情形），只取 github.com 的仓库。同一 owner/repo 只同步一次，优先带项目归属的那条。
 func githubReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator) []scheduler.GitHubRepo {
 	var out []scheduler.GitHubRepo
@@ -572,7 +572,7 @@ func githubReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator)
 		out = append(out, scheduler.GitHubRepo{Owner: owner, Repo: name, ProjectID: projectID})
 	}
 
-	// 先按项目登记（能带上项目归属），再按本机 checkout 的 remote 兜底。
+	// 先按项目登记（能带上项目归属），再按节点 checkout 的 remote 兜底。
 	projects, err := st.ListActiveProjects(ctx)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "提示：读取项目失败，GitHub 同步未启用：%v\n", err)
@@ -647,7 +647,7 @@ func parseGitHubRepo(repoURL string) (owner, name string, ok bool) {
 }
 
 // gitlabReposForLoop 推导主循环要同步的 GitLab 源（#82）：项目 default_repo / project_repos
-// 与本机 checkout 的 remote 都算，只有非 github.com 且明确是 GitLab 的远端才收：
+// 与节点 checkout 的 remote 都算，只有非 github.com 且明确是 GitLab 的远端才收：
 // 主机与 gitlab.url 精确一致（或公共主机白名单，如 gitlab.com）；gitlab.project 再补充一个显式项目。
 // 同一 host:port/project 只同步一次，优先保留带项目归属的那条。
 //
@@ -692,7 +692,7 @@ func gitlabReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator,
 		addRepo(r, projectID)
 	}
 
-	// 先按项目登记（能带上项目归属），再按本机 checkout 的 remote 兜底。
+	// 先按项目登记（能带上项目归属），再按节点 checkout 的 remote 兜底。
 	projects, err := st.ListActiveProjects(ctx)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "提示：读取项目失败，GitLab 同步未启用：%v\n", err)
@@ -719,7 +719,7 @@ func gitlabReposForLoop(ctx context.Context, st *store.Store, loc *repo.Locator,
 			}
 		}
 	}
-	// 配置里显式指定的项目：补充没有项目登记 / 本机 checkout 的 GitLab 源。
+	// 配置里显式指定的项目：补充没有项目登记 / 节点 checkout 的 GitLab 源。
 	if project := strings.TrimSpace(cfg.Project); project != "" {
 		base := strings.TrimSpace(cfg.URL)
 		if base == "" {
@@ -944,10 +944,10 @@ func loadPricingTable() *pricing.Table {
 func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.Engine, brake *scheduler.CostBrake, price *pricing.Table, limiter *scheduler.Limiter) error {
 	loc, err := repo.Load(context.Background(), cfg.Repos, nil)
 	if err != nil {
-		return fmt.Errorf("加载本机 checkout 失败：%w", err)
+		return fmt.Errorf("加载节点 checkout 失败：%w", err)
 	}
 	if len(loc.Checkouts()) == 0 {
-		return fmt.Errorf("配置里没有本机 checkout（repos），无法定位仓库")
+		return fmt.Errorf("配置里没有节点 checkout（repos），无法定位仓库")
 	}
 	provider, env, _ := codexProviderFromEnv()
 	if provider.Model == "" {
@@ -1274,7 +1274,7 @@ func printDispatchPlan(p client.DispatchPlan) {
 	fmt.Println("演练（--dry-run）：只输出将要做什么，不认领、不建目录、不起进程。")
 	fmt.Printf("工单：%s（%s）%s\n", p.IssueID, orDash(p.Identifier), p.Title)
 	fmt.Printf("交付类型：%s\n", p.WorkType)
-	fmt.Printf("仓库：%s\n本机 checkout：%s\n", p.RepoURL, p.RepoPath)
+	fmt.Printf("仓库：%s\n节点 checkout：%s\n", p.RepoURL, p.RepoPath)
 	fmt.Printf("工作区：%s\n分支：%s\n", p.WorkspacePath, p.Branch)
 	fmt.Printf("harness：%s　模型：%s\n", p.Harness, p.Model)
 	if len(p.GateCommands) > 0 {

@@ -18,7 +18,7 @@ import (
 const (
 	// defaultGlobalMax 是全局并发上限默认值（docs/功能规格.md F10）。
 	defaultGlobalMax = 10
-	// localHost 是 P0 唯一主机的槽位标签（单机调度，主机层上限落在本机这一桶）。
+	// localHost 是 P0 唯一主机的槽位标签（单节点调度，主机层上限落在节点这一桶）。
 	localHost = "local"
 	// 资源层默认阈值（docs/功能规格.md F10、规格-架构 四、museloop AGENTS）：
 	// swap 占用超 3.5G 或可用内存低于 30% 不派新工。阈值可被配置覆盖。
@@ -271,7 +271,7 @@ func (p resourceProbe) check() (bool, string) {
 	return decideResources(p.th, swapGB, haveSwap, memPct, haveMem)
 }
 
-// NewHostResourceProbe 造一个生产用资源层探针：读本机 swap 与可用内存百分比，按阈值判定。
+// NewHostResourceProbe 造一个生产用资源层探针：读节点 swap 与可用内存百分比，按阈值判定。
 // shortcut: 只认 macOS 的 `sysctl -n vm.swapusage` 与 `memory_pressure`；跨平台换读取函数即可。
 func NewHostResourceProbe(th ResourceThresholds) func() (bool, string) {
 	probe := resourceProbe{th: th.normalized(), swap: readSwapUsedGB, mem: readMemFreePercent}

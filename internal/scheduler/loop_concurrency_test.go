@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：真实 SQLite + 真实 worktree + 假 driver 驱动主循环，
+// @requires-live 依赖节点 git：真实 SQLite + 真实 worktree + 假 driver 驱动主循环，
 // 验证并发四层准入在真调度下的峰值与隔离，不用 mock（docs/功能规格.md F10）。
 package scheduler
 
@@ -122,7 +122,7 @@ func TestLoopStateBucketLimit(t *testing.T) {
 	t.Logf("状态桶 todo=1、3 张票：峰值并发=%d，累计派工=%d", peak, loop.Metrics().Snapshot().Dispatches)
 }
 
-// 每台主机单独上限：本机上限 1，即使全局 10，同时在跑也不超过 1。
+// 每台主机单独上限：主机上限 1，即使全局 10，同时在跑也不超过 1。
 func TestLoopPerHostLimit(t *testing.T) {
 	ctx := context.Background()
 	st := openStore(t)
@@ -155,9 +155,9 @@ func TestLoopPerHostLimit(t *testing.T) {
 	})
 
 	if got := atomic.LoadInt32(&peak); got != 1 {
-		t.Fatalf("本机上限 1 时峰值并发应为 1，实测 %d", got)
+		t.Fatalf("主机上限 1 时峰值并发应为 1，实测 %d", got)
 	}
-	t.Logf("本机上限 1、3 张票：峰值并发=%d，累计派工=%d", peak, loop.Metrics().Snapshot().Dispatches)
+	t.Logf("主机上限 1、3 张票：峰值并发=%d，累计派工=%d", peak, loop.Metrics().Snapshot().Dispatches)
 }
 
 // 两个项目各自上限 1、全局 10：一个项目用满自己槽位不阻塞另一个，两个项目能同时各跑 1 个。

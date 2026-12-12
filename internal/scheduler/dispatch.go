@@ -287,7 +287,7 @@ func planDispatch(cfg RunOneConfig, mode DispatchMode, d store.IssueDetail) (Dis
 		Reactions:     enabledReactions(d.WorkType),
 		Steps: []string{
 			"认领工单 " + d.ID,
-			"定位本机 checkout：" + located.Checkout.Path,
+			"定位节点 checkout：" + located.Checkout.Path,
 			"建 git worktree 与私有 CODEX_HOME：" + wsPath,
 			"用 codex 起线程并跑首回合（模型 " + cfg.Provider.Model + "）",
 			"跑门禁命令（若有）",

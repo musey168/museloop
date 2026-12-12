@@ -1,6 +1,6 @@
 // Package scheduler 是编排层：把一张票从认领推进到交接产出，并由主循环（loop.go）自动驱动。
 //
-// #76 的最小 run-one 主干：认领一张文件型票 → 定位本机 checkout → 建 worktree + 私有
+// #76 的最小 run-one 主干：认领一张文件型票 → 定位节点 checkout → 建 worktree + 私有
 // CODEX_HOME → 起 codex 线程 → 发首回合 → 读 .museloop/handoff.json → 票推进到待确认
 // （waiting_human）。#77 在回合后加命令门禁。#78 强校验交接字段。#84 把 run-one 升级成
 // 自动主循环：每跳 同步 → 认领 → 派工 → 回收。并发桶、成本刹车、独立评审/人工验收归后续票。
@@ -598,7 +598,7 @@ func buildPrompt(d store.IssueDetail, branch string) string {
 2. 提交改动（工作区内）：
    git add -A
    git -c user.name=museloop-agent -c user.email=agent@museloop.local commit -m "museloop: 完成 %s"
-3. 推送当前分支到远端（远端由本机 checkout 的 origin 提供）：
+3. 推送当前分支到远端（远端由节点 checkout 的 origin 提供）：
    git push -u origin %s
 4. 用 gh 开 PR，拿到 GitHub 真实返回的 PR 号：
    gh pr create --head %s --title "%s" --body "由 museloop 自动提交，针对工单 %s"

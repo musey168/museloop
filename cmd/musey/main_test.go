@@ -103,7 +103,7 @@ func TestParseGitHubRepo(t *testing.T) {
 	}
 }
 
-// TestGitHubReposForLoopDerivesFromRemote：没有登记项目时，也能从本机 checkout 的 git remote
+// TestGitHubReposForLoopDerivesFromRemote：没有登记项目时，也能从节点 checkout 的 git remote
 // 推导出要同步的 GitHub 源（owner/repo），满足 #84「owner/repo 由仓库远端推导」。
 func TestGitHubReposForLoopDerivesFromRemote(t *testing.T) {
 	dir := t.TempDir()
@@ -201,7 +201,7 @@ func TestBuildWritebackTargetsMultiRepo(t *testing.T) {
 }
 
 // TestGitLabReposForLoopDerivesOnlyGitLab：GitLab 源从项目 default_repo / project_repos
-// 与本机 checkout 远端推导；普通远端与 github.com 一律不误判，同一项目只留一条并带项目归属。
+// 与节点 checkout 远端推导；普通远端与 github.com 一律不误判，同一项目只留一条并带项目归属。
 func TestGitLabReposForLoopDerivesOnlyGitLab(t *testing.T) {
 	dir := t.TempDir()
 	run := func(args ...string) {

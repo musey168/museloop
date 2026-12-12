@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：真实 SQLite + 真实 worktree + 假 driver，验证资源刹车在真调度下
+// @requires-live 依赖节点 git：真实 SQLite + 真实 worktree + 假 driver，验证资源刹车在真调度下
 // 「超阈值本跳不派、日志写明原因、不崩；未超阈值正常派工」。阈值判定逻辑另见 concurrency_test。
 package scheduler
 

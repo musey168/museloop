@@ -1,4 +1,4 @@
-# 0006. 界面形态：本地 Web dashboard + JSON API，不做 TUI
+# 0006. 界面形态：Web dashboard + JSON API，不做 TUI
 
 ## 背景
 
@@ -6,11 +6,11 @@
 每模型计价与节点状态、工具轨迹、worker 日志、节点产物快照、工作区预览、
 待确认收件箱、成本与效能报表、OpenAPI。
 
-候选：纯 CLI / TUI / 本地 Web dashboard。
+候选：纯 CLI / TUI / Web dashboard。
 
 ## 决定
 
-**本地 Web dashboard（`127.0.0.1` 单端口）+ JSON API 打底，CLI 只是 API 的客户端，不做 TUI。**
+**Web dashboard（`127.0.0.1` 单端口）+ JSON API 打底，CLI 只是 API 的客户端，不做 TUI。**
 
 - 后端 Go 直接提供 JSON API 与静态资源，dashboard 是它的一个视图。
 - CLI 不直接读库、不直接调内部函数，**一律走 HTTP API**——这样 CLI 和 dashboard 不会出现两套行为。

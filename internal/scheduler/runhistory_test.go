@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库与真实存储跑派工，验证运行历史（回合 + 事件）真落库，存储不 mock。
+// @requires-live 依赖节点 git：用真实仓库与真实存储跑派工，验证运行历史（回合 + 事件）真落库，存储不 mock。
 package scheduler
 
 import (

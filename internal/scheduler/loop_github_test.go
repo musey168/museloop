@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真 SQLite、真仓库 + httptest 假 GitHub 平台 + 假 driver 驱动主循环，
+// @requires-live 依赖节点 git：用真 SQLite、真仓库 + httptest 假 GitHub 平台 + 假 driver 驱动主循环，
 // 验证 #84「主循环同步 GitHub 源 → 新票不用人碰就认领派工 → 回收推进」。默认不真打 GitHub。
 package scheduler
 

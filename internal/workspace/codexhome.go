@@ -34,7 +34,7 @@ func CodexHomePath(wsPath string) string {
 
 // CreateCodexHome 在工作区内建私有 CODEX_HOME：首次写 config.toml（provider + 预置
 // trust_level=untrusted + sandbox_mode=workspace-write），并按需从用户 ~/.codex/auth.json
-// 拷一份登录态；若用户没有 auth.json（本机 MiniMax 直连、走环境变量注入密钥）则跳过。
+// 拷一份登录态；若用户没有 auth.json（节点上的 MiniMax 直连、走环境变量注入密钥）则跳过。
 // 返回私有 home 绝对路径，供 codex.Options.CodexHome 使用（#73 接缝）。重复调用幂等：
 // 已存在 config.toml 时不覆盖，保留 codex 运行期写入的内容。
 func CreateCodexHome(wsPath string, p CodexProvider) (string, error) {
@@ -217,7 +217,7 @@ func (p CodexProvider) validate() error {
 }
 
 // copyUserAuth 把用户 ~/.codex/auth.json 拷进私有 home（0600）。用户目录没有 auth.json 时跳过：
-// 本机 MiniMax 官方直连不经 ChatGPT 登录，密钥由 MINIMAX_API_KEY 环境变量注入，故无需 auth.json。
+// 节点上的 MiniMax 官方直连不经 ChatGPT 登录，密钥由 MINIMAX_API_KEY 环境变量注入，故无需 auth.json。
 func copyUserAuth(home string) error {
 	uh, err := os.UserHomeDir()
 	if err != nil {

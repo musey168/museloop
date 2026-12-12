@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库与真实存储跑「认领→工作区→回合→交接→待确认」闭环，不用 mock。
+// @requires-live 依赖节点 git：用真实仓库与真实存储跑「认领→工作区→回合→交接→待确认」闭环，不用 mock。
 package scheduler
 
 import (

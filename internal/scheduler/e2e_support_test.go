@@ -86,7 +86,7 @@ func writeFakeGh(t *testing.T, prNumber int) string {
 	return dir
 }
 
-// setupOffTmpRepo 建一个 off-TMPDIR 的本机 checkout，origin 指向 $TMPDIR 内的裸仓库。
+// setupOffTmpRepo 建一个 off-TMPDIR 的节点 checkout，origin 指向 $TMPDIR 内的裸仓库。
 // 裸仓库放 TMPDIR 是让它对 workspace-write 沙箱默认可写，agent 的 git push 才能落地；
 // 而 checkout/worktree 在 off-TMPDIR，正好复现「链接 worktree 的 git 目录在沙箱外，提交需 writable_roots」。
 func setupOffTmpRepo(t *testing.T) (repoDir, remote string) {
