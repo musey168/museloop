@@ -215,6 +215,7 @@ func collectKeyCommandOutputs(ctx context.Context, wsPath string, commands []str
 }
 
 // buildVerifyInput 组装四层验证输入（本票：任务 + 原始 diff + 原始关键命令输出）。
+// commands 是要采证的关键命令清单（调用方用 gateCommandLists 解析一次，采证与判定同一份清单）。
 func (cfg RunOneConfig) buildVerifyInput(ctx context.Context, d store.IssueDetail, wsPath, baseRef, firstRunID string, thread harness.Thread, commands []string) verify.Input {
 	return verify.Input{
 		IssueID:       d.ID,
