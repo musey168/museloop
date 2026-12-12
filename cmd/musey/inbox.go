@@ -126,10 +126,6 @@ func runInboxDecide(decision string, args []string) {
 		failUsage(args, "缺少收件箱条目 ID",
 			fmt.Sprintf("musey inbox %s <条目ID> [--note \"说明\"] [--json]", decision))
 	}
-	if decision == "rerun" && strings.TrimSpace(note) == "" {
-		failUsage(args, "补充上下文重跑必须带说明（说明会进入下一回合）",
-			"musey inbox rerun "+id+" --note \"补充上下文\"")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	item, err := client.New(addr).DecideInbox(ctx, id, decision, note)

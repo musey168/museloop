@@ -30,7 +30,8 @@ func TestCLIJSONUsageErrorsAreParseable(t *testing.T) {
 		{"role", "show"},                 // 缺角色名
 		{"role", "list", "--bogus"},      // 未知参数
 		{"status", "--bogus"},            // 未知参数
-		{"inbox", "rerun", "1"},          // 缺说明
+		{"inbox", "rerun"},               // 缺条目 ID
+		{"inbox", "approve"},             // 缺条目 ID
 		{"issue", "nope"},                // 未知子命令
 	}
 	for _, args := range cases {

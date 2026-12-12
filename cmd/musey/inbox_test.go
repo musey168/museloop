@@ -196,7 +196,7 @@ func TestInboxCLIDecideApproveRejectRerun(t *testing.T) {
 	}
 }
 
-// rerun 不带说明：本地即报错（退出 1），不发请求；重复答复报 409 中文错误。
+// rerun 不带说明：由接口判校验错（422），CLI 原样透出中文说明并退出 1；重复答复报 409 中文错误。
 func TestInboxCLIErrors(t *testing.T) {
 	bin := buildMuseyBinary(t)
 	addr, st := startInboxEngine(t)
@@ -206,7 +206,7 @@ func TestInboxCLIErrors(t *testing.T) {
 
 	out, code := runMuseyProc(t, bin, cwd, env, "inbox", "rerun", id, "--addr", addr)
 	if code != 1 || !strings.Contains(out, "说明") {
-		t.Fatalf("rerun 缺说明应本地报错退出 1，得到 %d：%s", code, out)
+		t.Fatalf("rerun 缺说明应报错退出 1，得到 %d：%s", code, out)
 	}
 
 	out, code = runMuseyProc(t, bin, cwd, env, "inbox", "approve", id, "--addr", addr)

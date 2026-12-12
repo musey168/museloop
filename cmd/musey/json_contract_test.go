@@ -484,6 +484,49 @@ func TestCLIJSONErrorIsParseable(t *testing.T) {
 	}
 }
 
+// 校验错（rerun 缺说明）不在本地另造一套说法：交给接口判定，CLI 错误体与接口逐字一致（#126）。
+func TestCLIInboxRerunMissingNoteMatchesAPI(t *testing.T) {
+	bin := buildMuseyBinary(t)
+	addr, st := startInboxEngine(t)
+	base := "http://" + addr
+	id := seedCLIInbox(t, st, "file:126", store.InboxKindHumanGate, "补充上下文再跑？")
+	path := "/api/v1/inbox/" + id + "/decide"
+
+	env := append(os.Environ(), "HOME="+t.TempDir())
+	cmd := exec.Command(bin, "inbox", "rerun", id, "--addr", addr, "--json")
+	cmd.Dir, cmd.Env = t.TempDir(), env
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	code := 0
+	if err := cmd.Run(); err != nil {
+		var ee *exec.ExitError
+		if !errors.As(err, &ee) {
+			t.Fatalf("运行 musey 失败：%v", err)
+		}
+		code = ee.ExitCode()
+	}
+	if code != 1 {
+		t.Fatalf("缺说明应退出 1，得到 %d：%s", code, stdout.String())
+	}
+
+	resp, err := http.Post(base+path, "application/json", strings.NewReader(`{"decision":"rerun"}`))
+	if err != nil {
+		t.Fatalf("POST %s 失败：%v", path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	apiBody, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("接口应回 422，得到 %d：%s", resp.StatusCode, apiBody)
+	}
+	samePayload(t, stdout.Bytes(), apiBody)
+	if !strings.Contains(string(apiBody), "rerun_note_required") {
+		t.Errorf("错误码应是 rerun_note_required：%s", apiBody)
+	}
+}
+
 // run watch --json：每行一条运行详情 JSON（与 GET /api/v1/runs/{id} 同形），终态后退出。
 func TestCLIRunWatchJSONLines(t *testing.T) {
 	bin := buildMuseyBinary(t)
