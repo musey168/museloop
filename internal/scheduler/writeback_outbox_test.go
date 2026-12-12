@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真 SQLite 验证 #81 P2 写回 outbox 的入队、退避重试、达上限停止与启动补偿。
+// @requires-live 依赖节点 git：用真 SQLite 验证 #81 P2 写回 outbox 的入队、退避重试、达上限停止与启动补偿。
 package scheduler
 
 import (

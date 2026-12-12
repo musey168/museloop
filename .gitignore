@@ -19,3 +19,8 @@
 
 # 调研过程材料放仓库外，不进版本库
 docs/research/
+
+# 项目文档与协作约定只留在工作副本，不进版本库
+/docs/
+/AGENTS.md
+/GLOSSARY.md

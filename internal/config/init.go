@@ -19,10 +19,10 @@ workspace:
   # 工作区根目录：每张工单在这里开一个 git worktree
   root: ~/Desktop/mwt
 
-# 全局同时最多跑几个 agent（受本机内存约束，8GB 机器建议不超过 6）
+# 全局同时最多跑几个 agent（受节点内存约束，8GB 机器建议不超过 6）
 max_concurrent_agents: 10
 
-# 资源刹车：派工前查本机 swap 与可用内存，超阈值时本跳不派新工（阈值可改，以下为默认）
+# 资源刹车：派工前查节点 swap 与可用内存，超阈值时本跳不派新工（阈值可改，以下为默认）
 # resources:
 #   swap_limit_gb: 3.5        # swap 占用超过该值（GB）就刹车
 #   min_mem_free_pct: 30      # 可用内存低于该百分比就刹车
@@ -54,7 +54,7 @@ const repoSkeleton = `# museloop 仓库层配置：这个项目怎么跑
 #   repo: owner/name
 
 # GitLab 任务源（公司自建 GitLab 用；GitHub 不需要这段）。
-# 仓库默认从项目 default_repo / project_repos / 本机 checkout 远端推导：
+# 仓库默认从项目 default_repo / project_repos / 节点 checkout 远端推导：
 # 只有 host 含 gitlab，或与本段 url 的主机一致时，才当作 GitLab，普通远端不会误判。
 # project 用于补充推导不到的项目路径；token 只写环境变量名，不写明文。
 # gitlab:
@@ -62,7 +62,7 @@ const repoSkeleton = `# museloop 仓库层配置：这个项目怎么跑
 #   token_env: GITLAB_TOKEN
 #   project: group/sub/project
 
-# 仓库定位：声明本机已有的 checkout，引擎按 git remote 匹配票上的仓库地址
+# 仓库定位：声明节点已有的 checkout，引擎按 git remote 匹配票上的仓库地址
 # 匹配不上会把票打回并说明缺哪个远端，不猜
 # repos:
 #   - path: ~/Desktop/museloop

@@ -95,7 +95,7 @@ func writeDispatchError(w http.ResponseWriter, id string, err error) {
 			"等租约到期，或先 musey issue release "+id))
 	case errors.As(err, &notLocated):
 		WriteError(w, NewAPIError(CatUnprocessable, "repo_not_located",
-			notLocated.Error(), "在 museloop.yaml 的 repos: 里加一条指向该仓库的本机 checkout"))
+			notLocated.Error(), "在 museloop.yaml 的 repos: 里加一条指向该仓库的节点 checkout"))
 	default:
 		WriteError(w, NewAPIError(CatInternal, "dispatch_failed",
 			"派工未成功："+err.Error(), "查看引擎日志；若票已置失败，用 musey issue show "+id+" 回查失败原因"))

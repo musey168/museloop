@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真 SQLite + httptest 假 GitLab 平台，验证 #83 GitLab 写回：
+// @requires-live 依赖节点 git：用真 SQLite + httptest 假 GitLab 平台，验证 #83 GitLab 写回：
 // 引擎把 waiting_human 状态与一条评论经真实 gitlab.Adapter 写回 GitLab，走既有 writeBack/outbox
 // 真实路径（不绕过），并覆盖失败退避重试与多仓库按 RepoURL 命中正确站点。
 package scheduler

@@ -52,7 +52,7 @@ type Project struct {
 	UpdatedAt      string        `json:"updated_at"`
 }
 
-// ProjectRepo 是项目绑定的一条本机 checkout（project_repos 表一行）。
+// ProjectRepo 是项目绑定的一条节点 checkout（project_repos 表一行）。
 type ProjectRepo struct {
 	ProjectID string `json:"project_id"`
 	RepoURL   string `json:"repo_url"`
@@ -121,7 +121,7 @@ func (s *Store) CreateProject(ctx context.Context, p Project) error {
 	})
 }
 
-// BindRepo 把一个本机 checkout 绑到项目。repoURL 会归一化；同一 (项目, 仓库) 重复绑定即更新路径。
+// BindRepo 把一个节点 checkout 绑到项目。repoURL 会归一化；同一 (项目, 仓库) 重复绑定即更新路径。
 // 归档项目拒绝再绑定新仓库（归档后不再同步/派工）。
 func (s *Store) BindRepo(ctx context.Context, projectID, repoURL, path, role string) error {
 	projectID = strings.TrimSpace(projectID)

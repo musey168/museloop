@@ -89,7 +89,7 @@ type CodexConfig struct {
 }
 
 // GitLabConfig 是 GitLab 任务源的站点级配置。
-// 仓库来源优先从项目 default_repo / project_repos / 本机 checkout 远端自动推导；
+// 仓库来源优先从项目 default_repo / project_repos / 节点 checkout 远端自动推导；
 // 显式配置 project 只用于补充推导不出来的项目，或把不带 gitlab 字样的自建站点标成 GitLab。
 type GitLabConfig struct {
 	URL      string // 站点根地址，默认 https://gitlab.com
@@ -533,7 +533,7 @@ func applyMap(cfg *Config, raw map[string]any) error {
 		case "default_repo":
 			s, ok := val.(string)
 			if !ok {
-				return &ConfigError{Key: key, Expect: "字符串形式的本机 checkout 路径"}
+				return &ConfigError{Key: key, Expect: "字符串形式的节点 checkout 路径"}
 			}
 			cfg.DefaultRepo = expandHome(s)
 		case "workflow":
@@ -772,7 +772,7 @@ func parseRepos(val any) ([]repo.Spec, error) {
 			}
 		}
 		if strings.TrimSpace(spec.Path) == "" {
-			return nil, &ConfigError{Key: key + ".path", Expect: "必填，指向本机已有的 git checkout 目录"}
+			return nil, &ConfigError{Key: key + ".path", Expect: "必填，指向节点已有的 git checkout 目录"}
 		}
 		out = append(out, spec)
 	}

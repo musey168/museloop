@@ -1,0 +1,183 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 784" role="img" aria-labelledby="t d">
+<title id="t">museloop 架构图：调度内核居中，任务源、执行层、观察面环绕</title>
+<desc id="d">museloop 是 Agent 调度层：任务源被同步进调度内核，内核为每张票建立隔离的 worktree 与 Codex 会话，派工执行后经四层验证与回灌重试，结果留痕到观察面，人只在最后拍板。目标是成千上万个 Agent 同时跑一个或多个项目。</desc>
+<defs>
+<style>
+text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif;font-size:14px;fill:#1d1c19}
+.h2{font-size:17px;font-weight:600}
+.s{font-size:12.5px;fill:#6e6b64}
+.r{font-size:13.5px}
+.l{font-size:13.5px;font-weight:600;fill:#c2491d}
+.bg{fill:#faf9f5}
+.plug{fill:#fff;stroke:#6e6b64;stroke-width:1.3;stroke-dasharray:6 5}
+.item{fill:#f4f2ec;stroke:#d6d3cb}
+.loop-pill{fill:#fff4ee;stroke:#c2491d;stroke-width:1.4}
+.loop-text{font-size:13px;font-weight:600;fill:#c2491d}
+.more{fill:none;stroke:#d6d3cb;stroke-dasharray:4 4}
+.dot{fill:#6e6b64}
+.core{fill:#1d1c19;stroke:#ef8a62;stroke-width:2}
+.duty{fill:#33302a;stroke:#423f38}
+.chip{fill:#282621}
+.tag{fill:#3d261c;stroke:#ef8a62;stroke-width:1}
+.ct{font-size:22px;font-weight:700;fill:#faf9f5}
+.cs{font-size:12px;fill:#b9b5ab}
+.cn{font-size:14.5px;font-weight:600;fill:#faf9f5}
+.cd{font-size:12px;fill:#b9b5ab}
+.tn{font-size:12.5px;font-weight:700;fill:#ffb08e}
+.td{font-size:11.8px;fill:#faf9f5}
+.you{fill:#fff4ee;stroke:#c2491d;stroke-width:2.4}
+.you-t{font-size:20px;font-weight:700;fill:#c2491d}
+.you-s{font-size:13px;font-weight:600;fill:#1d1c19}
+.goal{fill:#fff4ee;stroke:#c2491d;stroke-width:2.2}
+.goal-t{font-size:15px;font-weight:700;fill:#c2491d}
+.goal-s{font-size:13px;fill:#1d1c19}
+.badge{fill:#c2491d}
+.n{font-size:12.5px;font-weight:700;fill:#faf9f5}
+.conn{fill:none;stroke:#c2491d;stroke-width:2.1;marker-end:url(#a)}
+.back{fill:none;stroke:#c2491d;stroke-width:1.8;stroke-dasharray:6 4;marker-end:url(#a)}
+.flow{fill:none;stroke:#6e6b64;stroke-width:1.4;marker-end:url(#b)}
+.both{fill:none;stroke:#c2491d;stroke-width:1.8;marker-start:url(#a);marker-end:url(#a)}
+@media (prefers-color-scheme:dark){
+text{fill:#f1efe9}
+.s{fill:#a29e95}
+.l,.loop-text,.you-t,.goal-t{fill:#ef8a62}
+.bg{fill:#151412}
+.plug{fill:#1e1d1a;stroke:#a29e95}
+.item{fill:#262420;stroke:#45433d}
+.loop-pill,.you,.goal{fill:#2a1f1a;stroke:#ef8a62}
+.more{stroke:#45433d}
+.dot{fill:#a29e95}
+.core{fill:#f1efe9;stroke:#c2491d}
+.duty{fill:#dedad0;stroke:#cac5b9}
+.chip{fill:#e6e3da}
+.tag{fill:#f8dfd3;stroke:#c2491d}
+.ct,.cn,.td,.n{fill:#1d1c19}
+.cs,.cd{fill:#57544d}
+.tn{fill:#a83810}
+.you-s,.goal-s{fill:#f1efe9}
+.badge{fill:#ef8a62}
+.conn,.back,.both{stroke:#ef8a62}
+.flow{stroke:#a29e95}
+}
+</style>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2491d"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e6b64"/></marker>
+</defs>
+<rect class="bg" x="0" y="0" width="960" height="760" rx="18"/>
+
+<path class="back" d="M851 66V28H480V63"/>
+<rect class="loop-pill" x="462" y="13" width="404" height="30" rx="15"/>
+<text x="664" y="33" class="loop-text" text-anchor="middle">反馈闭环：CI 红 / 评审未改 / 冲突 → 原线程续跑</text>
+
+<rect class="plug" x="22" y="68" width="174" height="316" rx="14"/>
+<text x="38" y="100" class="h2">任务源</text>
+<text x="38" y="121" class="s">看板 · 文件 · 板</text>
+<rect class="item" x="36" y="142" width="146" height="36" rx="8"/>
+<text x="109" y="165" class="r" text-anchor="middle">GitHub Issues</text>
+<rect class="item" x="36" y="188" width="146" height="36" rx="8"/>
+<text x="109" y="211" class="r" text-anchor="middle">GitLab Issues</text>
+<rect class="item" x="36" y="234" width="146" height="36" rx="8"/>
+<text x="109" y="257" class="r" text-anchor="middle">文件型任务</text>
+<rect class="item" x="36" y="280" width="146" height="36" rx="8"/>
+<text x="109" y="303" class="r" text-anchor="middle">内建需求板</text>
+<rect class="more" x="36" y="326" width="146" height="32" rx="8"/>
+<circle class="dot" cx="97" cy="342" r="2.4"/>
+<circle class="dot" cx="109" cy="342" r="2.4"/>
+<circle class="dot" cx="121" cy="342" r="2.4"/>
+
+<path class="conn" d="M198 226H246"/>
+<circle class="badge" cx="222" cy="203" r="12"/>
+<text x="222" y="207.5" class="n" text-anchor="middle">1</text>
+<text x="222" y="246" class="l" text-anchor="middle">同步</text>
+
+<rect class="core" x="250" y="68" width="460" height="316" rx="22"/>
+<text x="272" y="103" class="ct">museloop 引擎</text>
+<rect class="duty" x="268" y="116" width="424" height="52" rx="10"/>
+<text x="480" y="139" class="cn" text-anchor="middle">调度内核</text>
+<text x="480" y="158" class="cd" text-anchor="middle">认领租约 → worktree 隔离 → 派工 → 四层验证 → 回灌重试</text>
+<rect class="chip" x="268" y="180" width="424" height="40" rx="9"/>
+<rect class="tag" x="276" y="187" width="92" height="26" rx="6"/>
+<text x="322" y="204.5" class="tn" text-anchor="middle">认领</text>
+<text x="378" y="204.5" class="td">租约幂等 · 过期自动回收 · 多项目隔离</text>
+<rect class="chip" x="268" y="228" width="424" height="40" rx="9"/>
+<rect class="tag" x="276" y="235" width="92" height="26" rx="6"/>
+<text x="322" y="252.5" class="tn" text-anchor="middle">隔离</text>
+<text x="378" y="252.5" class="td">每票一个 worktree + 四个生命周期钩子</text>
+<rect class="chip" x="268" y="276" width="424" height="40" rx="9"/>
+<rect class="tag" x="276" y="283" width="92" height="26" rx="6"/>
+<text x="322" y="300.5" class="tn" text-anchor="middle">验证</text>
+<text x="378" y="300.5" class="td">自审 → 独立评审 → 命令门禁 → 人工验收</text>
+<rect class="chip" x="268" y="324" width="424" height="40" rx="9"/>
+<rect class="tag" x="276" y="331" width="92" height="26" rx="6"/>
+<text x="322" y="348.5" class="tn" text-anchor="middle">回灌</text>
+<text x="378" y="348.5" class="td">评审 / CI / 冲突 → 原线程续跑重试</text>
+
+<path class="conn" d="M712 190H760"/>
+<circle class="badge" cx="736" cy="167" r="12"/>
+<text x="736" y="171.5" class="n" text-anchor="middle">2</text>
+<text x="736" y="210" class="l" text-anchor="middle">派工</text>
+
+<rect class="plug" x="764" y="68" width="174" height="316" rx="14"/>
+<text x="780" y="100" class="h2">执行层</text>
+<text x="780" y="121" class="s">Codex CLI</text>
+<rect class="item" x="778" y="142" width="146" height="36" rx="8"/>
+<text x="851" y="165" class="r" text-anchor="middle">codex app-server</text>
+<rect class="item" x="778" y="188" width="146" height="36" rx="8"/>
+<text x="851" y="211" class="r" text-anchor="middle">线程 = 会话</text>
+<rect class="item" x="778" y="234" width="146" height="36" rx="8"/>
+<text x="851" y="257" class="r" text-anchor="middle">私有 CODEX_HOME</text>
+<rect class="item" x="778" y="280" width="146" height="36" rx="8"/>
+<text x="851" y="303" class="r" text-anchor="middle">并发额度可配</text>
+<rect class="more" x="778" y="326" width="146" height="32" rx="8"/>
+<circle class="dot" cx="839" cy="342" r="2.4"/>
+<circle class="dot" cx="851" cy="342" r="2.4"/>
+<circle class="dot" cx="863" cy="342" r="2.4"/>
+
+<path class="conn" d="M560 386V448"/>
+<circle class="badge" cx="560" cy="417" r="12"/>
+<text x="560" y="421.5" class="n" text-anchor="middle">3</text>
+<text x="580" y="422" class="l">留痕与观察</text>
+
+<rect class="plug" x="390" y="452" width="548" height="92" rx="14"/>
+<text x="410" y="480" class="h2">观察面</text>
+<text x="490" y="480" class="s">打开就能看</text>
+<rect class="item" x="410" y="494" width="114" height="36" rx="8"/>
+<text x="467" y="517" class="r" text-anchor="middle">dashboard</text>
+<rect class="item" x="534" y="494" width="104" height="36" rx="8"/>
+<text x="586" y="517" class="r" text-anchor="middle">JSON API</text>
+<rect class="item" x="648" y="494" width="126" height="36" rx="8"/>
+<text x="711" y="517" class="r" text-anchor="middle">Prometheus 指标</text>
+<rect class="item" x="784" y="494" width="134" height="36" rx="8"/>
+<text x="851" y="517" class="r" text-anchor="middle">待确认收件箱</text>
+
+<path class="both" d="M388 498H328"/>
+<rect class="you" x="172" y="454" width="152" height="88" rx="26"/>
+<text x="248" y="493" class="you-t" text-anchor="middle">你</text>
+<text x="248" y="517" class="you-s" text-anchor="middle">只在最后拍板</text>
+<path class="conn" d="M248 452V410H400V386"/>
+<circle class="badge" cx="324" cy="410" r="12"/>
+<text x="324" y="414.5" class="n" text-anchor="middle">4</text>
+<text x="232" y="415" class="l" text-anchor="end">人工放行</text>
+
+<rect class="plug" x="22" y="584" width="916" height="96" rx="14"/>
+<text x="40" y="622" class="h2">一张票的闭环</text>
+<text x="40" y="646" class="s">全程留痕：谁领的 · 跑了什么 · 花多少钱</text>
+<rect class="item" x="300" y="614" width="102" height="36" rx="8"/>
+<text x="351" y="637" class="r" text-anchor="middle">捡票</text>
+<path class="flow" d="M403 632H427"/>
+<rect class="item" x="428" y="614" width="102" height="36" rx="8"/>
+<text x="479" y="637" class="r" text-anchor="middle">认领</text>
+<path class="flow" d="M531 632H555"/>
+<rect class="item" x="556" y="614" width="102" height="36" rx="8"/>
+<text x="607" y="637" class="r" text-anchor="middle">隔离开工</text>
+<path class="flow" d="M659 632H683"/>
+<rect class="item" x="684" y="614" width="102" height="36" rx="8"/>
+<text x="735" y="637" class="r" text-anchor="middle">四层验证</text>
+<path class="flow" d="M787 632H811"/>
+<rect class="item" x="812" y="614" width="102" height="36" rx="8"/>
+<text x="863" y="637" class="r" text-anchor="middle">提 PR → 放行</text>
+
+<rect class="goal" x="22" y="700" width="916" height="64" rx="14"/>
+<text x="44" y="728" class="goal-t">目标规模：成千上万个 Agent</text>
+<text x="44" y="751" class="goal-s">引擎管队列，执行机池按需横向扩，Agent 分布到多个执行节点并行干活；每个 Agent 独立上下文 · 独立成本账本</text>
+</svg>

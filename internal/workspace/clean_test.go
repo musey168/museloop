@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库、真实 worktree 与真实 SQLite 验证清理与防误删闸，不用 mock。
+// @requires-live 依赖节点 git：用真实仓库、真实 worktree 与真实 SQLite 验证清理与防误删闸，不用 mock。
 package workspace
 
 import (

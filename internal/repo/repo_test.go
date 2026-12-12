@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库与 bare remote 验证定位，不用 mock。
+// @requires-live 依赖节点 git：用真实仓库与 bare remote 验证定位，不用 mock。
 package repo
 
 import (
@@ -100,7 +100,7 @@ func TestLocateMissReportsMissingRemote(t *testing.T) {
 
 	_, err = loc.Locate("https://github.com/acme/unknown")
 	if err == nil {
-		t.Fatal("本机没有该仓库，应当打回")
+		t.Fatal("节点上没有该仓库，应当打回")
 	}
 	var miss *NotLocatedError
 	if !errors.As(err, &miss) {

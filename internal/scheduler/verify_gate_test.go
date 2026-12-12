@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git 与 sh：#114 第三层命令门禁的四条验收，用真实仓库、真实 SQLite、
+// @requires-live 依赖节点 git 与 sh：#114 第三层命令门禁的四条验收，用真实仓库、真实 SQLite、
 // 真实命令退出码跑通派工主流程。模型侧用假 driver 脚本化回合（门禁是引擎状态机，与模型无关）；
 // 真 codex + 真 MiniMax 的端到端见 gate_e2e_test.go。
 package scheduler

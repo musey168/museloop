@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git 与 sh：#77 门禁输出进产物快照。成功与失败命令的 stdout/stderr/退出码
+// @requires-live 依赖节点 git 与 sh：#77 门禁输出进产物快照。成功与失败命令的 stdout/stderr/退出码
 // 都要作为 artifacts 落库（run_id/issue_id 关联），不只看 run_events。
 package scheduler
 

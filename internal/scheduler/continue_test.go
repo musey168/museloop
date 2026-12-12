@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库与真实存储跑「门禁重试走续跑入口」「续跑丢上下文留可处理状态」。
+// @requires-live 依赖节点 git：用真实仓库与真实存储跑「门禁重试走续跑入口」「续跑丢上下文留可处理状态」。
 // 这里用假 driver 脚本化回合（不 mock 存储与命令执行）；真实 codex 的续跑/丢上下文见 continue_e2e_test.go。
 package scheduler
 

@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：真 SQLite + 真仓库 + httptest 假 GitLab 平台 + 假 driver，
+// @requires-live 依赖节点 git：真 SQLite + 真仓库 + httptest 假 GitLab 平台 + 假 driver，
 // 验证 #82「主循环同步 GitLab 源 → 新票不用人碰就进库并派工」。默认不真打 GitLab。
 package scheduler
 

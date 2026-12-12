@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库验证 #92 历史 root 清理、本地分支删除与防误删。
+// @requires-live 依赖节点 git：用真实仓库验证 #92 历史 root 清理、本地分支删除与防误删。
 package workspace
 
 import (

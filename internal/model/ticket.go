@@ -31,7 +31,7 @@ type Ticket struct {
 	// Assignee 是负责人的身份字符串，缺失为空串。
 	Assignee string
 
-	// RepoURL 是仓库地址，用于按 remote 匹配本机 checkout（F14）。
+	// RepoURL 是仓库地址，用于按 remote 匹配节点 checkout（F14）。
 	RepoURL string
 
 	// URL 是平台上的原始链接，缺失为空串。

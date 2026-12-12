@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git 与 sh：#114 门禁清单的第二个来源——角色（roles/*.yaml 的 gates）。
+// @requires-live 依赖节点 git 与 sh：#114 门禁清单的第二个来源——角色（roles/*.yaml 的 gates）。
 // 角色文件是真文件、命令真跑；改角色文件即改判定依据，不用改代码。
 package scheduler
 

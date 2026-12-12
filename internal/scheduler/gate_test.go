@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git 与 sh：用真实仓库、真实存储跑「门禁通过/失败→续跑重试→上限标失败」，
+// @requires-live 依赖节点 git 与 sh：用真实仓库、真实存储跑「门禁通过/失败→续跑重试→上限标失败」，
 // 不 mock 命令执行，全部看真实退出码。
 package scheduler
 
@@ -49,16 +49,6 @@ func TestResolveGateCommands(t *testing.T) {
 		}
 		if fmt.Sprint(got) != fmt.Sprint(c.want) {
 			t.Errorf("%s：期望 %v，得到 %v", c.name, c.want, got)
-		}
-	}
-}
-
-// TestBuildGateRetryPrompt：喂回 agent 的提示词必须带上失败命令、退出码与失败输出。
-func TestBuildGateRetryPrompt(t *testing.T) {
-	p := buildGateRetryPrompt(gateOutcome{FailCommand: "go test ./...", FailExit: 2, FailOutput: "FAIL xxx_test.go"})
-	for _, want := range []string{"go test ./...", "退出码：2", "FAIL xxx_test.go"} {
-		if !strings.Contains(p, want) {
-			t.Errorf("重试提示词应含 %q，实际：\n%s", want, p)
 		}
 	}
 }

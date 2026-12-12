@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库验证 worktree 隔离，不用 mock。
+// @requires-live 依赖节点 git：用真实仓库验证 worktree 隔离，不用 mock。
 package workspace
 
 import (
@@ -23,7 +23,7 @@ func runGit(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// newRepo 建一个带一次提交的真实 git 仓库，作为本机已有的 checkout。
+// newRepo 建一个带一次提交的真实 git 仓库，作为节点已有的 checkout。
 func newRepo(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()

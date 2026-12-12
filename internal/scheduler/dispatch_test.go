@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实仓库与真实存储跑「演练只出计划 / 真派一张到待确认」，不用 mock。
+// @requires-live 依赖节点 git：用真实仓库与真实存储跑「演练只出计划 / 真派一张到待确认」，不用 mock。
 package scheduler
 
 import (

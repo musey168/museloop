@@ -1,4 +1,4 @@
-// Package doctor 做本机体检：codex 版本与登录态、git、配置合法性、磁盘与内存余量，
+// Package doctor 做环境体检：codex 版本与登录态、git、配置合法性、磁盘与内存余量，
 // 缺哪项就指哪项（铁律 F01/F02/F32）。
 package doctor
 
@@ -92,7 +92,7 @@ func checkCodexLogin() Check {
 			Name:   "codex 登录态",
 			Level:  Warn,
 			Detail: "codex 未登录",
-			Next:   "如需用 OpenAI 账号跑 codex：执行 codex login；本机直连 MiniMax 可忽略此警告",
+			Next:   "如需用 OpenAI 账号跑 codex：执行 codex login；直连 MiniMax 可忽略此警告",
 		}
 	}
 	return Check{Name: "codex 登录态", Level: OK, Detail: "已登录"}

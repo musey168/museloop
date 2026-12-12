@@ -13,7 +13,7 @@ import (
 	"github.com/musey168/museloop/internal/tracker"
 )
 
-// managedState 是本机状态到 GitHub 表示（受管标签 + open/closed）的映射。
+// managedState 是引擎状态到 GitHub 表示（受管标签 + open/closed）的映射。
 // 只操作 museloop: 前缀的标签，其他标签一律不碰。
 type managedState struct {
 	label  string // 空表示不设受管标签

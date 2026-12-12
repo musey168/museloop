@@ -167,7 +167,7 @@ func equalStrings(got, want []string) bool {
 	return true
 }
 
-// 验收①：本机状态映射到受管标签；旧受管标签被删，他人标签原样保留。
+// 验收①：引擎状态映射到受管标签；旧受管标签被删，他人标签原样保留。
 func TestWriteStateMapsEngineStatusToManagedLabel(t *testing.T) {
 	foreign := []string{"needs-triage", "ready-for-agent", "wontfix"}
 	allManaged := []string{

@@ -163,7 +163,7 @@ func gitDo(t *testing.T, dir string, args ...string) string {
 func TestCreateCodexHomeAddsGitCommonDirWritableRoot(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("本机没有 git，跳过")
+		t.Skip("环境里没有 git，跳过")
 	}
 
 	// 用非 $TMPDIR 的临时根目录（/tmp），否则 git 目录会落进默认可写区而不触发放行逻辑。
@@ -265,7 +265,7 @@ func TestCreateCodexHomeNonGitWorkspaceStillWritesConfig(t *testing.T) {
 func TestCreateCodexHomeSkipsWritableRootsUnderTmpdir(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	if _, err := exec.LookPath("git"); err != nil {
-		t.Skip("本机没有 git，跳过")
+		t.Skip("环境里没有 git，跳过")
 	}
 	main := t.TempDir() // 落在 $TMPDIR
 	gitDo(t, main, "init", "-q")

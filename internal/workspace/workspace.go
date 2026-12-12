@@ -1,5 +1,5 @@
 // Package workspace 给每张票一个独立目录与分支：workspace.root/<工单号> 是一个
-// git worktree，分支形如 feat-<工单号>-<slug>。引擎只借用本机已有的 checkout 建 worktree，
+// git worktree，分支形如 feat-<工单号>-<slug>。引擎只借用节点已有的 checkout 建 worktree，
 // 不 clone、不装依赖、不切用户已有分支（ADR 0003 / ADR 0014；
 // 目录生命周期参考 Sortie internal/workspace/lifecycle.go，Apache-2.0）。
 package workspace
@@ -26,7 +26,7 @@ type Params struct {
 	Identifier string
 	// Title 是工单标题，用来生成分支名的 slug。
 	Title string
-	// RepoPath 是本机已有的 git checkout 路径；只从这里建 worktree，不 clone。
+	// RepoPath 是节点已有的 git checkout 路径；只从这里建 worktree，不 clone。
 	RepoPath string
 	// RepoURL 是票上的仓库地址，仅供钩子环境变量使用。
 	RepoURL string
@@ -164,7 +164,7 @@ func validate(p Params) error {
 		return fmt.Errorf("工作区根目录不能为空；请配置 workspace.root 或传 Params.Root")
 	}
 	if strings.TrimSpace(p.RepoPath) == "" {
-		return fmt.Errorf("源仓库路径不能为空；请先把票的仓库地址定位到本机 checkout")
+		return fmt.Errorf("源仓库路径不能为空；请先把票的仓库地址定位到节点 checkout")
 	}
 	if p.IssueID == "" || p.IssueID == "." || p.IssueID == ".." {
 		return fmt.Errorf("工单号 %q 不能用作目录名；工单号不能为空、不能是 . 或 ..", p.IssueID)

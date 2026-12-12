@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git 与 sh：用真实子进程脚本验证四钩子契约，不用 mock。
+// @requires-live 依赖节点 git 与 sh：用真实子进程脚本验证四钩子契约，不用 mock。
 package workspace
 
 import (

@@ -312,7 +312,7 @@ func (l *Loop) markBrakeFailed(ctx context.Context, issueID, reason string) {
 	log.Printf("工单 %s 已刹车并标失败：%s", issueID, reason)
 }
 
-// slotOf 从工单取出占位元数据：项目（未归项目为空串）、本机主机、准入时状态（分桶键）。
+// slotOf 从工单取出占位元数据：项目（未归项目为空串）、节点主机、准入时状态（分桶键）。
 func slotOf(iss store.Issue) slot {
 	project := ""
 	if iss.ProjectID != nil {

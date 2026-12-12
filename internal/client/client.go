@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Client 指向本机引擎。
+// Client 指向引擎进程。
 type Client struct {
 	base string
 	hc   *http.Client
@@ -208,8 +208,10 @@ func decodeError(status int, body []byte) error {
 // ProjectBudget 是项目级预算。
 type ProjectBudget struct {
 	DailyUSD      float64 `json:"daily_usd"`
+	WeeklyUSD     float64 `json:"weekly_usd"`
 	MonthlyUSD    float64 `json:"monthly_usd"`
 	DailyTokens   int     `json:"daily_tokens"`
+	WeeklyTokens  int     `json:"weekly_tokens"`
 	MonthlyTokens int     `json:"monthly_tokens"`
 	WarnPercent   int     `json:"warn_percent"`
 }
@@ -234,7 +236,7 @@ type ProjectSummary struct {
 	MaxConcurrent      int           `json:"max_concurrent"`
 	WorkspaceRoot      string        `json:"workspace_root"`
 	State              string        `json:"state"`
-	ArchivedAt         string        `json:"archived_at"`
+	ArchivedAt         string        `json:"archived_at,omitempty"`
 	CreatedAt          string        `json:"created_at"`
 	UpdatedAt          string        `json:"updated_at"`
 	Repos              []ProjectRepo `json:"repos"`
@@ -245,7 +247,7 @@ type ProjectSummary struct {
 	CostTodayTokens    int           `json:"cost_today_tokens"`
 	BudgetRemainingUSD float64       `json:"budget_remaining_usd"`
 	Braked             bool          `json:"braked"`
-	BrakeReason        string        `json:"brake_reason"`
+	BrakeReason        string        `json:"brake_reason,omitempty"`
 }
 
 // ListProjects 调用 GET /api/v1/projects。
@@ -373,6 +375,7 @@ type Run struct {
 	IssueID    string  `json:"issue_id"`
 	ProjectID  string  `json:"project_id"`
 	Attempt    int     `json:"attempt"`
+	TurnSeq    int     `json:"turn_seq"`
 	Role       string  `json:"role"`
 	ThreadID   string  `json:"thread_id"`
 	Status     string  `json:"status"`

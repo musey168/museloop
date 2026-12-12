@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：真实 SQLite + 真实 worktree + 假 driver，验证资源刹车在真调度下
+// @requires-live 依赖节点 git：真实 SQLite + 真实 worktree + 假 driver，验证资源刹车在真调度下
 // 「超阈值本跳不派、日志写明原因、不崩；未超阈值正常派工」。阈值判定逻辑另见 concurrency_test。
 package scheduler
 
@@ -55,9 +55,11 @@ func TestLoopResourceBrakeSkipsDispatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLoop 失败：%v", err)
 	}
-	runCtx, cancel := context.WithTimeout(ctx, 80*time.Millisecond)
-	defer cancel()
-	loop.Run(runCtx)
+	// 等主循环真写出「本跳不派」这条日志就停（而不是等固定 80ms）：固定预算在负载高时
+	// 第一跳都跑不完，日志还没写出来就误报失败。
+	loopRunUntil(t, loop, time.Minute, func() bool {
+		return strings.Contains(buf.String(), "swap 占用 4.0G")
+	})
 
 	gi, err := st.GetIssue(ctx, "file:1")
 	if err != nil {
@@ -96,9 +98,11 @@ func TestLoopResourceBrakeAllowsDispatch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLoop 失败：%v", err)
 	}
-	runCtx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	loop.Run(runCtx)
+	// 等票真推进到 waiting_human（而不是等固定 1 秒）：固定预算在负载高时活跑不完就误报失败。
+	loopRunUntil(t, loop, 2*time.Minute, func() bool {
+		return loop.Metrics().Snapshot().Dispatches >= 1 &&
+			allSettled(ctx, st, "file:1")
+	})
 
 	gi, err := st.GetIssue(ctx, "file:1")
 	if err != nil {

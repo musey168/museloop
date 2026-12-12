@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真实 SQLite 与真实仓库验证主循环的优雅停机与 drain 上限。
+// @requires-live 依赖节点 git：用真实 SQLite 与真实仓库验证主循环的优雅停机与 drain 上限。
 package scheduler
 
 import (

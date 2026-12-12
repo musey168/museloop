@@ -1,4 +1,4 @@
-// @requires-live 依赖本机 git：用真 SQLite + httptest 假 GitHub 平台，验证 #81「引擎动作回到平台」：
+// @requires-live 依赖节点 git：用真 SQLite + httptest 假 GitHub 平台，验证 #81「引擎动作回到平台」：
 // 回合进 waiting_human / failed 后把状态标签与一条评论写回 GitHub；写回失败只留事件、不改本地状态。
 package scheduler
 
