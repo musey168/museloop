@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -15,10 +14,8 @@ import (
 // runInbox 分派 inbox 子命令：list / approve / reject / rerun（docs/规格-接口.md）。
 func runInbox(args []string) {
 	if len(args) == 0 {
-		fmt.Fprintln(os.Stderr, "用法：musey inbox list [--state pending|approved|rejected|rerun] [--json] | "+
-			"musey inbox approve|reject <条目ID> [--note \"说明\"] [--json] | "+
-			"musey inbox rerun <条目ID> --note \"补充上下文\" [--json]")
-		os.Exit(1)
+		failUsage(args, "缺少 inbox 子命令",
+			"musey inbox list [--state ...] | approve|reject <条目ID> [--note \"说明\"] | rerun <条目ID> --note \"补充上下文\"（可加 --json）")
 	}
 	switch args[0] {
 	case "list":
@@ -26,8 +23,8 @@ func runInbox(args []string) {
 	case "approve", "reject", "rerun":
 		runInboxDecide(args[0], args[1:])
 	default:
-		fmt.Fprintf(os.Stderr, "未知子命令：musey inbox %s（可用 list / approve / reject / rerun）\n", args[0])
-		os.Exit(1)
+		failUsage(args, "未知子命令：musey inbox "+args[0],
+			"可用 list / approve / reject / rerun，如 musey inbox list --json")
 	}
 }
 
@@ -66,8 +63,8 @@ func runInboxList(args []string) {
 				i++
 			}
 		default:
-			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
-			os.Exit(1)
+			failUsage(args, "未知参数："+args[i],
+				"musey inbox list [--state pending|approved|rejected|rerun] [--json]")
 		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -121,18 +118,18 @@ func runInboxDecide(decision string, args []string) {
 			if id == "" {
 				id = args[i]
 			} else {
-				fmt.Fprintf(os.Stderr, "多余参数：%s\n", args[i])
-				os.Exit(1)
+				failUsage(args, "多余参数："+args[i],
+					fmt.Sprintf("musey inbox %s <条目ID> [--note \"说明\"] [--json]", decision))
 			}
 		}
 	}
 	if id == "" {
-		fmt.Fprintf(os.Stderr, "用法：musey inbox %s <条目ID> [--note \"说明\"] [--json]\n", decision)
-		os.Exit(1)
+		failUsage(args, "缺少收件箱条目 ID",
+			fmt.Sprintf("musey inbox %s <条目ID> [--note \"说明\"] [--json]", decision))
 	}
 	if decision == "rerun" && strings.TrimSpace(note) == "" {
-		fmt.Fprintln(os.Stderr, "补充上下文重跑必须带说明：musey inbox rerun <条目ID> --note \"补充上下文\"（说明会进入下一回合）")
-		os.Exit(1)
+		failUsage(args, "补充上下文重跑必须带说明（说明会进入下一回合）",
+			"musey inbox rerun "+id+" --note \"补充上下文\"")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

@@ -43,3 +43,14 @@ func hasJSONFlag(args []string) bool {
 	}
 	return false
 }
+
+// failUsage 报参数用法错：--json 时 stdout 给统一错误体（bad_request），否则只打人读文案。
+// next 给可照做的命令行，符合「报错写清错在哪、正确用法、下一步」（铁律 B7）。
+func failUsage(args []string, message, next string) {
+	if hasJSONFlag(args) {
+		failJSON("bad_request", message, next)
+	}
+	fmt.Fprintln(os.Stderr, message)
+	fmt.Fprintf(os.Stderr, "下一步：%s\n", next)
+	os.Exit(1)
+}
