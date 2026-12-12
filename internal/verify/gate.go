@@ -7,10 +7,10 @@
 // 到重试上限仍失败就如实判 fail 并阻断，绝不无限重试。
 // 角色里 required:false 的命令照样真跑留痕，但失败只算软失败（不阻断）。
 //
-// 判定与回灌形状参考 Sortie internal/orchestrator/self_review.go（runSelfReviewLoop 的
-// 「跑验证命令→拿结果→回灌修复回合」循环）与 internal/domain/review.go 的 VerificationResult；
-// 可选门禁语义参考 LoopForge internal/domain/verification.go 的 Required 与
-// internal/engine/node_execute.go 的门禁逐条执行（只读形状，Apache-2.0 §4 / MIT）。
+// 判定与回灌形状参考 Sortie internal/orchestrator/self_review.go:499 的 runSelfReviewLoop
+// （「跑验证命令→拿结果→回灌修复回合」循环）与 internal/domain/review.go:51 的 VerificationResult；
+// 必需/可选门禁语义参考 LoopForge internal/domain/workflow.go:10 的 VerificationGate.Required
+// 与 internal/engine/node_execute.go:1413 的门禁逐条执行（只读形状，Sortie Apache-2.0 §4 / LoopForge MIT）。
 package verify
 
 import (
