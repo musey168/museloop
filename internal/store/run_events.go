@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 )
@@ -59,16 +60,29 @@ func (s *Store) AppendRunEventForRun(ctx context.Context, runID, issueID, kind, 
 
 // appendRunEvent 是两条写入入口共用的落库实现：run_id 为空表示工单级（非某次运行）的事件。
 func (s *Store) appendRunEvent(ctx context.Context, runID, issueID, kind, message string, data map[string]any) error {
-	if data == nil {
-		data = map[string]any{}
-	}
-	raw, err := json.Marshal(data)
-	if err != nil {
-		return fmt.Errorf("序列化运行事件失败：%w", err)
+	// 复制调用方传入的 data，避免把回合号回写进调用方可能复用的 map。
+	payload := make(map[string]any, len(data)+1)
+	for k, v := range data {
+		payload[k] = v
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
 	return s.Write(ctx, func(tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx,
+		// 归属于某回合的事件把回合序号写进 data.turn（不新增事件列，#110）：按 run 回查出 turn_seq，
+		// 文本/工具/门禁等所有挂在 run 上的事件都能看出是哪一轮。run_id 为空（工单级事件）不写。
+		if runID != "" {
+			var turnSeq int
+			err := tx.QueryRowContext(ctx, "SELECT turn_seq FROM runs WHERE id = ?", runID).Scan(&turnSeq)
+			if err == nil {
+				payload["turn"] = turnSeq
+			} else if !errors.Is(err, sql.ErrNoRows) {
+				return fmt.Errorf("查询回合序号失败：%w", err)
+			}
+		}
+		raw, err := json.Marshal(payload)
+		if err != nil {
+			return fmt.Errorf("序列化运行事件失败：%w", err)
+		}
+		_, err = tx.ExecContext(ctx,
 			"INSERT INTO run_events (issue_id, run_id, kind, message, data, created_at) VALUES (?, ?, ?, ?, ?, ?)",
 			issueID, runID, kind, message, string(raw), now,
 		)

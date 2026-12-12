@@ -35,7 +35,7 @@ const (
 
 // runColumns 是 runs 表的列清单，查询与扫描共用，避免两处漂移。
 const runColumns = "id, issue_id, project_id, attempt, role, thread_id, status, started_at, " +
-	"finished_at, model, workspace, exit_reason, cost_usd, cost_cny"
+	"finished_at, model, workspace, exit_reason, cost_usd, cost_cny, turn_seq"
 
 // Run 是 runs 表的一行：一次 agent 回合的完整记录，用于运行历史回看。
 type Run struct {
@@ -43,6 +43,7 @@ type Run struct {
 	IssueID    string  `json:"issue_id"`
 	ProjectID  string  `json:"project_id"`
 	Attempt    int     `json:"attempt"`
+	TurnSeq    int     `json:"turn_seq"`
 	Role       string  `json:"role"`
 	ThreadID   string  `json:"thread_id"`
 	Status     string  `json:"status"`
@@ -74,6 +75,8 @@ type RunFilter struct {
 }
 
 // StartRun 建一条运行记录（默认状态 running），返回生成的运行 ID。运行历史永久保留，不清理。
+// turn_seq 在写事务里按工单自增（SELECT COALESCE(MAX(turn_seq),0)+1），每个回合一行、逐次递增；
+// attempt 仍表示认领次数，与本列相互独立（#110）。
 func (s *Store) StartRun(ctx context.Context, r Run) (string, error) {
 	id := strings.TrimSpace(r.ID)
 	if id == "" {
@@ -95,12 +98,18 @@ func (s *Store) StartRun(ctx context.Context, r Run) (string, error) {
 		started = time.Now().UTC().Format(time.RFC3339Nano)
 	}
 	err := s.Write(ctx, func(tx *sql.Tx) error {
+		var turnSeq int
+		if err := tx.QueryRowContext(ctx,
+			"SELECT COALESCE(MAX(turn_seq), 0) + 1 FROM runs WHERE issue_id = ?", r.IssueID,
+		).Scan(&turnSeq); err != nil {
+			return fmt.Errorf("取回合序号失败：%w", err)
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO runs
 			(id, issue_id, project_id, attempt, role, thread_id, status, started_at, finished_at,
-			 model, workspace, exit_reason, cost_usd, cost_cny)
-			VALUES (?,?,?,?,?,?,?,?,'',?,?,?,?,?)`,
+			 model, workspace, exit_reason, cost_usd, cost_cny, turn_seq)
+			VALUES (?,?,?,?,?,?,?,?,'',?,?,?,?,?,?)`,
 			id, r.IssueID, r.ProjectID, attempt, r.Role, r.ThreadID, status, started,
-			r.Model, r.Workspace, r.ExitReason, r.CostUSD, r.CostCNY,
+			r.Model, r.Workspace, r.ExitReason, r.CostUSD, r.CostCNY, turnSeq,
 		); err != nil {
 			return fmt.Errorf("写入运行记录失败：%w", err)
 		}
@@ -333,7 +342,7 @@ func scanRun(row rowScanner) (Run, error) {
 	var r Run
 	if err := row.Scan(&r.ID, &r.IssueID, &r.ProjectID, &r.Attempt, &r.Role, &r.ThreadID,
 		&r.Status, &r.StartedAt, &r.FinishedAt, &r.Model, &r.Workspace, &r.ExitReason,
-		&r.CostUSD, &r.CostCNY); err != nil {
+		&r.CostUSD, &r.CostCNY, &r.TurnSeq); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Run{}, err
 		}
