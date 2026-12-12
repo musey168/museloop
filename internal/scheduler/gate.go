@@ -11,8 +11,6 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/musey168/museloop/internal/store"
 )
@@ -134,26 +132,4 @@ func runGateCommand(ctx context.Context, dir, command string) gateCommandResult 
 		return gateCommandResult{Stdout: stdout.String(), Stderr: stderr.String(), Exit: ee.ExitCode()}
 	}
 	return gateCommandResult{Stdout: stdout.String(), Stderr: stderr.String() + "\n" + err.Error(), Exit: -1}
-}
-
-// buildGateRetryPrompt 把失败命令与输出拼成续跑回合的提示词，让 agent 就地修复。
-func buildGateRetryPrompt(o gateOutcome) string {
-	return fmt.Sprintf(`门禁命令未通过，请修复后重新提交。不要跳过或改动门禁命令本身。
-失败命令：%s
-退出码：%d
-失败输出：
-%s
-修好后用 git 提交改动，然后回复一句“已修复”。`, o.FailCommand, o.FailExit, o.FailOutput)
-}
-
-// clip 把过长文本截到 n 字节以内并加省略号，用于写失败原因这类摘要，避免整段输出撑爆一条事件。
-func clip(s string, n int) string {
-	s = strings.TrimSpace(s)
-	if len(s) <= n {
-		return s
-	}
-	for n > 0 && !utf8.RuneStart(s[n]) { // 回退到完整 rune 边界，别把中文多字节字符切坏
-		n--
-	}
-	return s[:n] + "…（已截断）"
 }
