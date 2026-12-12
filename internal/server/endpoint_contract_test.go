@@ -21,6 +21,8 @@ import (
 // 逐端点契约总表：每个已注册路由都真发一次 HTTP 请求，断言成功状态码与响应结构，
 // 再各走一遍错误路径（方法不对 / 不存在 / 参数错 / 状态冲突 / 校验错 / 引擎不可用）。
 // 全部真 HTTP + 真 SQLite，不 mock（#126 验收：逐个端点做请求级契约测试）。
+// 形状借鉴 Sortie internal/server/api_contract_test.go（按响应类型逐一断言契约）与
+// internal/httpkit/client.go（错误按类别归类），只读参考、未抄代码（Apache-2.0 §4）。
 
 // fullEngine 起一个接齐能力的引擎：状态库、成本刹车、工作区清理、派工、角色目录。
 func fullEngine(t *testing.T) (*httptest.Server, *store.Store) {
