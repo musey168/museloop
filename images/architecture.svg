@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 760" role="img" aria-labelledby="t d">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 784" role="img" aria-labelledby="t d">
 <title id="t">museloop 架构图：调度内核居中，任务源、执行层、观察面环绕</title>
 <desc id="d">museloop 是 Agent 调度层：任务源被同步进调度内核，内核为每张票建立隔离的 worktree 与 Codex 会话，派工执行后经四层验证与回灌重试，结果留痕到观察面，人只在最后拍板。目标是成千上万个 Agent 同时跑一个或多个项目。</desc>
 <defs>
@@ -159,24 +159,25 @@ text{fill:#f1efe9}
 <text x="324" y="414.5" class="n" text-anchor="middle">4</text>
 <text x="232" y="415" class="l" text-anchor="end">人工放行</text>
 
-<rect class="plug" x="22" y="584" width="916" height="72" rx="14"/>
-<text x="40" y="628" class="h2">一张票的闭环</text>
-<rect class="item" x="260" y="602" width="106" height="36" rx="8"/>
-<text x="313" y="625" class="r" text-anchor="middle">捡票</text>
-<path class="flow" d="M367 620H395"/>
-<rect class="item" x="396" y="602" width="106" height="36" rx="8"/>
-<text x="449" y="625" class="r" text-anchor="middle">认领</text>
-<path class="flow" d="M503 620H531"/>
-<rect class="item" x="532" y="602" width="106" height="36" rx="8"/>
-<text x="585" y="625" class="r" text-anchor="middle">隔离开工</text>
-<path class="flow" d="M639 620H667"/>
-<rect class="item" x="668" y="602" width="106" height="36" rx="8"/>
-<text x="721" y="625" class="r" text-anchor="middle">四层验证</text>
-<path class="flow" d="M775 620H803"/>
-<rect class="item" x="804" y="602" width="114" height="36" rx="8"/>
-<text x="861" y="625" class="r" text-anchor="middle">提 PR → 人工放行</text>
+<rect class="plug" x="22" y="584" width="916" height="96" rx="14"/>
+<text x="40" y="622" class="h2">一张票的闭环</text>
+<text x="40" y="646" class="s">全程留痕：谁领的 · 跑了什么 · 花多少钱</text>
+<rect class="item" x="300" y="614" width="102" height="36" rx="8"/>
+<text x="351" y="637" class="r" text-anchor="middle">捡票</text>
+<path class="flow" d="M403 632H427"/>
+<rect class="item" x="428" y="614" width="102" height="36" rx="8"/>
+<text x="479" y="637" class="r" text-anchor="middle">认领</text>
+<path class="flow" d="M531 632H555"/>
+<rect class="item" x="556" y="614" width="102" height="36" rx="8"/>
+<text x="607" y="637" class="r" text-anchor="middle">隔离开工</text>
+<path class="flow" d="M659 632H683"/>
+<rect class="item" x="684" y="614" width="102" height="36" rx="8"/>
+<text x="735" y="637" class="r" text-anchor="middle">四层验证</text>
+<path class="flow" d="M787 632H811"/>
+<rect class="item" x="812" y="614" width="102" height="36" rx="8"/>
+<text x="863" y="637" class="r" text-anchor="middle">提 PR → 放行</text>
 
-<rect class="goal" x="22" y="676" width="916" height="64" rx="14"/>
-<text x="44" y="704" class="goal-t">目标规模：成千上万个 Agent</text>
-<text x="44" y="727" class="goal-s">引擎管队列，执行机池按需横向扩，Agent 分布到多个执行节点并行干活；每个 Agent 独立上下文 · 独立成本账本</text>
+<rect class="goal" x="22" y="700" width="916" height="64" rx="14"/>
+<text x="44" y="728" class="goal-t">目标规模：成千上万个 Agent</text>
+<text x="44" y="751" class="goal-s">引擎管队列，执行机池按需横向扩，Agent 分布到多个执行节点并行干活；每个 Agent 独立上下文 · 独立成本账本</text>
 </svg>
