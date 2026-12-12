@@ -98,7 +98,8 @@ func TestReviewIndependentSessionE2E(t *testing.T) {
 		GateCommands: []string{"cat answer.txt"},
 	}
 	// 评审输入与自审同源：工单需求 + 真实 diff 原文 + 真实命令输出原文。
-	in := cfg.buildVerifyInput(ctx, d, repo, baseRef, firstRun, thread)
+	// #114 起 buildVerifyInput 显式收关键命令清单（采证与门禁判定同一份），这里传本例配的那条。
+	in := cfg.buildVerifyInput(ctx, d, repo, baseRef, firstRun, thread, cfg.GateCommands)
 	layer := cfg.buildReviewLayer(drv, d, repo, thread, reviewer.Name, reviewer.Prompt)
 
 	runCtx, cancel := context.WithTimeout(ctx, 15*time.Minute)
@@ -263,7 +264,7 @@ func TestReviewFailFeedsBackSecondCommitE2E(t *testing.T) {
 		Provider:     workspace.CodexProvider{Name: "minimax", Model: modelName},
 		GateCommands: []string{failCmd},
 	}
-	in := cfg.buildVerifyInput(ctx, d, repo, baseRef, firstRun, thread)
+	in := cfg.buildVerifyInput(ctx, d, repo, baseRef, firstRun, thread, cfg.GateCommands)
 	layer := cfg.buildReviewLayer(drv, d, repo, thread, reviewer.Name, reviewer.Prompt)
 
 	runCtx, cancel := context.WithTimeout(ctx, 25*time.Minute)

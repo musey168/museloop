@@ -183,8 +183,15 @@ func TestDispatchEndpointEndToEnd(t *testing.T) {
 		Holder:   "cli-dispatch:test",
 		LeaseTTL: time.Minute,
 		NewDriver: func(_ string, _ int) harness.Driver {
+			// 派工含两个回合（干活 + 第一层自审，#114）：干活脚本只在第 1 回合跑，
+			// 否则自审回合会再提交一次（无改动可提交）而报错。
+			turn := 0
 			f := harnesstest.New()
 			f.OnTurn = func(wsPath string) error {
+				turn++
+				if turn > 1 {
+					return nil
+				}
 				if err := os.WriteFile(filepath.Join(wsPath, "AGENT.md"), []byte("agent\n"), 0o644); err != nil {
 					return err
 				}

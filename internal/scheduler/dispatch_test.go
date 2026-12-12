@@ -110,8 +110,7 @@ func TestDispatchManualClosedLoop(t *testing.T) {
 	const remote = "https://example.com/museloop/e2e.git"
 	var sawWS string
 	fx := newDispatchFixture(t, func() harness.Driver {
-		f := harnesstest.New()
-		f.OnTurn = func(wsPath string) error {
+		return newTurnScriptDriver(func(wsPath string) error {
 			sawWS = wsPath
 			if err := os.WriteFile(filepath.Join(wsPath, "AGENT.md"), []byte("agent\n"), 0o644); err != nil {
 				return err
@@ -124,8 +123,7 @@ func TestDispatchManualClosedLoop(t *testing.T) {
 			}
 			handoff := `{"pr_number":76,"repo":"` + remote + `","branch":"` + branch + `"}`
 			return os.WriteFile(filepath.Join(wsPath, ".museloop", "handoff.json"), []byte(handoff), 0o644)
-		}
-		return f
+		})
 	})
 	ctx := context.Background()
 

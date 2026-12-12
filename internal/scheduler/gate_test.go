@@ -96,15 +96,25 @@ func gateSetup(t *testing.T, checksYAML string, retryLimit int, onTurn func(ws s
 		LeaseTTL:       time.Minute,
 		GateRetryLimit: retryLimit,
 		NewDriver: func(_ string, _ int) harness.Driver {
-			f := harnesstest.New()
-			f.OnTurn = func(ws string) error {
-				turn++
-				return onTurn(ws, turn)
-			}
-			return f
+			return &countingTurnDriver{Fake: harnesstest.New(), turn: &turn, onTurn: onTurn}
 		},
 	}
 	return st, &turn, func() (Result, error) { return RunOne(ctx, cfg) }
+}
+
+// countingTurnDriver 数真派工里跑过的回合数并按回合序号调脚本。
+// #114 起第 1 回合干活、第 2 回合是第一层自审，门禁回灌续跑从第 3 回合起。
+type countingTurnDriver struct {
+	*harnesstest.Fake
+	turn   *int
+	onTurn func(ws string, turn int) error
+}
+
+func (d *countingTurnDriver) RunTurn(ctx context.Context, th harness.Thread, p harness.RunTurnParams) (harness.TurnResult, error) {
+	*d.turn++
+	n := *d.turn
+	d.Fake.OnTurn = func(ws string) error { return d.onTurn(ws, n) }
+	return d.Fake.RunTurn(ctx, th, p)
 }
 
 // writeGateHandoff 在工作区写一份合法交接文件（真实分支名）。
@@ -136,6 +146,7 @@ func gateEvents(t *testing.T, st *store.Store, kind string) []store.RunEvent {
 const gateRemote = "https://example.com/museloop/gate.git"
 
 // TestGatePass：门禁命令真跑通过，票进入待确认，成功输出进快照。
+// 回合数 = 干活 1 + 第一层自审 1（#114 起自审在主流程真跑）。
 func TestGatePass(t *testing.T) {
 	st, turn, run := gateSetup(t, "checks:\n  - \"echo gate-ok\"\n", 2, func(ws string, _ int) error {
 		return writeGateHandoff(t, ws, gateRemote)
@@ -145,8 +156,8 @@ func TestGatePass(t *testing.T) {
 	if err != nil {
 		t.Fatalf("门禁通过应成功，得到错误：%v", err)
 	}
-	if *turn != 1 {
-		t.Errorf("门禁一次通过只应跑 1 个回合，实际 %d", *turn)
+	if *turn != 2 {
+		t.Errorf("门禁一次通过应跑 2 个回合（干活 + 自审），实际 %d", *turn)
 	}
 	gi, err := st.GetIssue(context.Background(), "file:77")
 	if err != nil {
@@ -165,7 +176,7 @@ func TestGatePass(t *testing.T) {
 // TestGateFailThenRetryPass：首次门禁失败→失败输出喂回→续跑回合修好→再跑门禁通过→待确认。
 func TestGateFailThenRetryPass(t *testing.T) {
 	st, turn, run := gateSetup(t, "checks:\n  - \"test -f FIXED\"\n", 2, func(ws string, n int) error {
-		if n >= 2 { // 第二回合（收到失败反馈后）把问题修好
+		if n >= 3 { // 第 3 回合（干活 + 自审之后，收到门禁失败反馈）把问题修好
 			if err := os.WriteFile(filepath.Join(ws, "FIXED"), []byte("ok\n"), 0o644); err != nil {
 				return err
 			}
@@ -176,8 +187,8 @@ func TestGateFailThenRetryPass(t *testing.T) {
 	if _, err := run(); err != nil {
 		t.Fatalf("重试后门禁应通过，得到错误：%v", err)
 	}
-	if *turn != 2 {
-		t.Errorf("失败后应续跑 1 次（共 2 回合），实际 %d", *turn)
+	if *turn != 3 {
+		t.Errorf("失败后应续跑 1 次（共 3 回合：干活 + 自审 + 修复），实际 %d", *turn)
 	}
 	gi, err := st.GetIssue(context.Background(), "file:77")
 	if err != nil {
@@ -205,8 +216,8 @@ func TestGateOverLimitFails(t *testing.T) {
 	}
 	t.Logf("超限错误：%v", err)
 
-	if *turn != 2 {
-		t.Errorf("上限 1 次重试应共跑 2 回合（首回合 + 1 次续跑），实际 %d", *turn)
+	if *turn != 3 {
+		t.Errorf("上限 1 次重试应共跑 3 回合（干活 + 自审 + 1 次回灌续跑），实际 %d", *turn)
 	}
 	gi, err := st.GetIssue(context.Background(), "file:77")
 	if err != nil {
