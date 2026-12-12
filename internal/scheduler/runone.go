@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/musey168/museloop/internal/config"
 	"github.com/musey168/museloop/internal/harness"
 	"github.com/musey168/museloop/internal/harness/codex"
 	"github.com/musey168/museloop/internal/pricing"
@@ -85,8 +86,12 @@ type RunOneConfig struct {
 	NewDriver func(codexHome string, attempt int) harness.Driver
 	// GateCommands 是项目级门禁命令默认值；票级 checks/gate 覆盖它（#77）。
 	GateCommands []string
-	// GateRetryLimit 是门禁失败后续跑重试次数上限；<=0 用默认值。
+	// GateRetryLimit 是门禁失败后续跑重试次数上限：负数（未配置）取默认 2，0 表示不回灌、一次判定即止。
 	GateRetryLimit int
+	// GateRole 是取门禁清单的角色名（配置 gate.role）；票面 role 优先。空表示不取角色门禁（#114）。
+	GateRole string
+	// Roles 是角色两层目录（配置 roles）：读角色 gates 清单用（#114）。
+	Roles config.RolesConfig
 	// Filter 是调度筛选规则（#85）：生效/终态状态与 query_filter。
 	Filter FilterConfig
 	// Pricing 是价格表；配置后回合结束按实际用量落账（真账本），否则不记录成本。
@@ -232,6 +237,8 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("建工作区失败：%w", err))
 	}
 	workspacePath = ws.Path
+	// baseRef 是这张票的 diff 基点（分支与源 checkout 的合并基）：自审只看这张票改了什么（#114）。
+	baseRef := dispatchBaseRef(ctx, located.Checkout.Path, ws.Branch)
 	codexHome, err := workspace.CreateCodexHome(ws.Path, cfg.Provider)
 	if err != nil {
 		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：%w", issueID, err))
@@ -295,45 +302,20 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		return dispatchOutcome{}, err
 	}
 
-	// 命令门禁（#77）：真实退出码判定是否放行；失败走通用续跑入口 continueTurn（#110）喂回重试，超限标失败。
-	commands, err := resolveGateCommands(d, cfg.GateCommands)
-	if err != nil {
-		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "门禁配置有误："+err.Error())
+	// 四层验证（#111 自审 → #113 评审占位 → #114 命令门禁 → #120 人工占位）：
+	// 门禁看真实退出码，硬失败把原文喂回原线程续跑重试（#110），超限标失败；门禁不过绝不进待确认。
+	afterTurn := func(c context.Context) error { return workspace.AfterRun(c, params) }
+	flow, verr := cfg.runVerifyFlow(ctx, drv, d, ws.Path, baseRef, runID, thread, afterTurn)
+	if verr != nil {
+		if errors.Is(verr, codex.ErrContextLost) {
+			// 上下文丢失：本回合 run 已落 failed/resume_lost、会话已标 lost、留了 context_lost 记录；
+			// 绝不新开线程，也不把票推进 done/失败——保持可处理，交由租约过期回收或人工处理。
+			return dispatchOutcome{}, fmt.Errorf("工单 %s：验证续跑时上下文丢失，已按失败记账、不新开线程：%w", d.ID, verr)
+		}
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "验证链执行出错："+verr.Error())
 	}
-	limit := cfg.GateRetryLimit
-	if limit <= 0 {
-		limit = defaultGateRetryLimit
-	}
-	// currentRunID 跟随最新回合：每个回合一行 runs，门禁产物/事件归属当前回合的运行行。
-	currentRunID := runID
-	for attempt := 0; len(commands) > 0; attempt++ {
-		outcome, gerr := runGates(ctx, cfg.Store, currentRunID, d.ID, ws.Path, commands)
-		if gerr != nil {
-			return dispatchOutcome{}, fmt.Errorf("工单 %s：跑门禁失败：%w", issueID, gerr)
-		}
-		if outcome.Passed {
-			break
-		}
-		if attempt >= limit {
-			reason := fmt.Sprintf("门禁失败，已重试 %d 次仍未通过（%s，退出码 %d）：%s",
-				attempt, outcome.FailCommand, outcome.FailExit, clip(outcome.FailOutput, 2000))
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, reason)
-		}
-		// 续跑原线程跑下一个回合（工作区不变）；该回合独立一行 runs，turn_seq 递增。
-		turnRunID, _, rerr := cfg.continueTurn(ctx, drv, d, ws.Path, thread, buildGateRetryPrompt(outcome))
-		if rerr != nil {
-			if errors.Is(rerr, codex.ErrContextLost) {
-				// 上下文丢失：本回合 run 已落 failed/resume_lost、会话已标 lost、留了 context_lost 记录；
-				// 绝不新开线程，也不把票推进 done/失败——保持可处理，交由租约过期回收或人工处理。
-				return dispatchOutcome{}, fmt.Errorf("工单 %s：门禁重试续跑时上下文丢失，已按失败记账、不新开线程：%w", d.ID, rerr)
-			}
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "门禁失败后续跑回合出错："+rerr.Error())
-		}
-		currentRunID = turnRunID
-		// shortcut: 续跑回合后不重读交接，依赖 agent 只在同分支上改代码、不动交接与分支；要支持换分支再补校验。
-		if err := workspace.AfterRun(ctx, params); err != nil {
-			return dispatchOutcome{}, err
-		}
+	if !flow.GateOK {
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, flow.GateError)
 	}
 	return dispatchOutcome{Workspace: ws, ThreadID: thread.ID}, nil
 }

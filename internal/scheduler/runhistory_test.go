@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/musey168/museloop/internal/harness"
-	"github.com/musey168/museloop/internal/harness/harnesstest"
 	"github.com/musey168/museloop/internal/repo"
 	"github.com/musey168/museloop/internal/store"
 	"github.com/musey168/museloop/internal/workspace"
@@ -42,13 +41,7 @@ func TestRunOneRecordsRunHistory(t *testing.T) {
 		Holder:   "test",
 		LeaseTTL: time.Minute,
 		NewDriver: func(_ string, _ int) harness.Driver {
-			f := harnesstest.New()
-			f.Events = []harness.Event{
-				{Type: harness.EventText, Text: "先看看文件"},
-				{Type: harness.EventTool, Text: "commandExecution"},
-				{Type: harness.EventText, Text: "写好了"},
-			}
-			f.OnTurn = func(ws string) error {
+			d := newTurnScriptDriver(func(ws string) error {
 				if err := os.WriteFile(filepath.Join(ws, "AGENT.md"), []byte("agent\n"), 0o644); err != nil {
 					return err
 				}
@@ -60,8 +53,13 @@ func TestRunOneRecordsRunHistory(t *testing.T) {
 				}
 				handoff := `{"pr_number":91,"repo":"` + remote + `","branch":"` + branch + `"}`
 				return os.WriteFile(filepath.Join(ws, ".museloop", "handoff.json"), []byte(handoff), 0o644)
+			})
+			d.Fake.Events = []harness.Event{
+				{Type: harness.EventText, Text: "先看看文件"},
+				{Type: harness.EventTool, Text: "commandExecution"},
+				{Type: harness.EventText, Text: "写好了"},
 			}
-			return f
+			return d
 		},
 	}
 
@@ -74,10 +72,19 @@ func TestRunOneRecordsRunHistory(t *testing.T) {
 	if err != nil {
 		t.Fatalf("列运行失败：%v", err)
 	}
-	if len(runs) != 1 {
-		t.Fatalf("一次派工应留 1 条运行历史，得到 %d", len(runs))
+	// 一次派工每个回合一行 runs：干活 1 行 + 第一层自审 1 行（#110/#114）。
+	if len(runs) != 2 {
+		t.Fatalf("一次派工应留 2 条运行历史（干活 + 自审），得到 %d", len(runs))
 	}
-	r := runs[0]
+	var r store.Run
+	for _, cand := range runs {
+		if cand.TurnSeq == 1 {
+			r = cand
+		}
+	}
+	if r.ID == "" {
+		t.Fatalf("应有 turn_seq=1 的干活回合运行：%+v", runs)
+	}
 	if r.Status != store.RunOK {
 		t.Errorf("成功派工后运行状态应为 ok，得到 %q", r.Status)
 	}

@@ -183,6 +183,7 @@ func writeHandoffOnTurn(pr int, branch string) func(string) error {
 }
 
 // soleCostRow 读某工单唯一一条成本账，返回 (tokens_in, tokens_out, cost_usd, pricing_version)。
+// 只适用于「只跑了一个回合」的场景；多回合（如带自审的成功派工）用 costTotals。
 func soleCostRow(t *testing.T, st *store.Store, issueID string) (int, int, float64, string) {
 	t.Helper()
 	var n, tin, tout int
@@ -201,6 +202,25 @@ func soleCostRow(t *testing.T, st *store.Store, issueID string) (int, int, float
 		t.Fatalf("工单 %s 应恰好一条成本账，得到 %d 条", issueID, n)
 	}
 	return tin, tout, usd, ver
+}
+
+// costTotals 汇总某工单全部回合的成本账，返回 (回合数, tokens_in 合计, tokens_out 合计, usd 合计, 首行定价版本)。
+// 每个回合一行账（#110），成功派工含干活与自审两个回合（#114）。
+func costTotals(t *testing.T, st *store.Store, issueID string) (int, int, int, float64, string) {
+	t.Helper()
+	var n, tin, tout int
+	var usd float64
+	var ver string
+	if err := readRaw(t, st).QueryRowContext(context.Background(),
+		`SELECT COUNT(*), COALESCE(SUM(tokens_in),0), COALESCE(SUM(tokens_out),0), COALESCE(SUM(cost_usd),0), MIN(pricing_version)
+		 FROM costs WHERE issue_id = ?`, issueID).
+		Scan(&n, &tin, &tout, &usd, &ver); err != nil {
+		t.Fatalf("汇总成本账失败：%v", err)
+	}
+	if n == 0 {
+		t.Fatalf("工单 %s 应有成本账，实际 0 行", issueID)
+	}
+	return n, tin, tout, usd, ver
 }
 
 // hasEvent 判定某工单是否有一条指定 kind 且消息含 sub 的运行事件。
@@ -272,8 +292,9 @@ func TestDispatchMissingPriceNoBudgetRecordsTokensAndContinues(t *testing.T) {
 	if rep.Result == nil {
 		t.Fatalf("缺价无预算时回合应照常跑通到待确认")
 	}
-	if tin, tout, usd, ver := soleCostRow(t, fx.st, "file:76"); tin != 2000 || tout != 800 || usd != 0 || !strings.HasPrefix(ver, "price_missing") {
-		t.Fatalf("缺价无预算时 token 仍应落账（成本 0、price_missing 版本）；得到 in=%d out=%d usd=%v ver=%q", tin, tout, usd, ver)
+	// 两个回合各一行账（干活 + 自审），每回合 2000/800。
+	if n, tin, tout, usd, ver := costTotals(t, fx.st, "file:76"); n != 2 || tin != 4000 || tout != 1600 || usd != 0 || !strings.HasPrefix(ver, "price_missing") {
+		t.Fatalf("缺价无预算时每回合 token 都应落账（成本 0、price_missing 版本）；得到 行数=%d in=%d out=%d usd=%v ver=%q", n, tin, tout, usd, ver)
 	}
 	if !hasEvent(t, fx.st, "file:76", store.RunEventPriceMissing, "价格表缺") {
 		t.Fatalf("应留一条 price_missing 事件，缺价不静默")
@@ -282,8 +303,8 @@ func TestDispatchMissingPriceNoBudgetRecordsTokensAndContinues(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读单票累计成本失败：%v", err)
 	}
-	if u.Tokens != 2800 {
-		t.Fatalf("单票累计 token 应为 2800（token 刹车口径），得到 %d", u.Tokens)
+	if u.Tokens != 5600 {
+		t.Fatalf("单票累计 token 应为 5600（两回合各 2800，token 刹车口径），得到 %d", u.Tokens)
 	}
 	gi, err := fx.st.GetIssue(ctx, "file:76")
 	if err != nil {
@@ -292,7 +313,7 @@ func TestDispatchMissingPriceNoBudgetRecordsTokensAndContinues(t *testing.T) {
 	if gi.Status != "waiting_human" {
 		t.Fatalf("缺价无预算时票应推进到 waiting_human，得到 %q", gi.Status)
 	}
-	t.Logf("缺价无预算：回合照常跑通，token 落账 2800，price_missing 事件已记")
+	t.Logf("缺价无预算：回合照常跑通，两回合共落账 5600 token，price_missing 事件已记")
 }
 
 // 失败回合只要拿到 usage 也要记账（不再只记正常完成/续跑）。
@@ -364,11 +385,12 @@ func TestDispatchCompletedTurnRecordsPricedCost(t *testing.T) {
 	if _, err := Dispatch(ctx, fx.cfg, DispatchOptions{Mode: DispatchManual, IssueID: "file:76"}); err != nil {
 		t.Fatalf("成功回合不应报错：%v", err)
 	}
-	tin, tout, usd, ver := soleCostRow(t, fx.st, "file:76")
-	if tin != 1_000_000 || tout != 500_000 || !approxCost(usd, 9) || ver != "test-2026-12-12" {
-		t.Fatalf("成功路径应按价落账 9 USD、版本 test-2026-12-12；得到 in=%d out=%d usd=%v ver=%q", tin, tout, usd, ver)
+	// 两个回合各按价落账 9 USD（干活 + 自审），合计 18 USD。
+	n, tin, tout, usd, ver := costTotals(t, fx.st, "file:76")
+	if n != 2 || tin != 2_000_000 || tout != 1_000_000 || !approxCost(usd, 18) || ver != "test-2026-12-12" {
+		t.Fatalf("成功路径每回合都应按价落账（2 回合共 18 USD）、版本 test-2026-12-12；得到 行数=%d in=%d out=%d usd=%v ver=%q", n, tin, tout, usd, ver)
 	}
-	t.Logf("成功路径不回归：按价落账 9 USD，版本 %s", ver)
+	t.Logf("成功路径不回归：两回合共按价落账 %.0f USD，版本 %s", usd, ver)
 }
 
 func approxCost(a, b float64) bool {
