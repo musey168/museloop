@@ -1,16 +1,26 @@
 # AGENTS.md
 
-museloop 是一个新项目：本地优先的 Agent 调度层。盯看板捡任务 → 派给 Codex CLI 在隔离的
+museloop 是一个新项目：Agent 调度层。盯看板捡任务 → 派给 Codex CLI 在隔离的
 worktree 里执行 → 自己验证、自己提 PR、自己接反馈 → 接着干下一个。
-功能清单以 `docs/功能选型.md` 为准，代码尚未开始写。
+功能清单以 `docs/功能选型.md` 为准。
 
-当前仓库只有规格与最小骨架：
+**终极目标**：成千上万个 Agent 同时跑一个或多个项目，各干各的——每个 Agent 拿自己那张票、
+自己那个 worktree、自己那条线程、自己那份成本账本；引擎负责认领、隔离、派工、验证、
+回灌，人只在最后拍板。
 
-- `docs/` —— 规格（定稿后照着写代码）
-- `cmd/musey/` —— 命令行入口（目前只有能编译的骨架）
-- `pricing/` —— 价格表；`scripts/` —— 工具脚本
+路线：引擎管队列，执行机池按需横向扩，Agent 分布到多个执行节点上并行干活；
+规模来自节点数量，不来自单点的资源厚度（ADR 0022）。
+额度按项目切分（ADR 0019），互不拖累。
+跨节点调度是**当前阶段暂不做**，不是方向排除。
 
-规格已定，代码尚未开始。动代码前先读 `docs/规格-总览.md`。
+当前仓库已有可运行的实现（阶段一闭环主干、阶段二验证反馈主体已合入 `dev`）：
+
+- `cmd/musey/` —— 命令行入口（`musey`）
+- `internal/` —— 引擎实现：store / tracker / scheduler / workspace / harness / server / verify / reaction / flow
+- `docs/` —— 规格与验收对照
+- `pricing/` —— 价格表；`scripts/` —— 验收与工具脚本
+
+改代码前先读 `docs/规格-总览.md`；改完跑 `scripts/acceptance.sh` 验收。
 
 ## 工程铁律
 
