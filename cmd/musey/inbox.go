@@ -74,8 +74,7 @@ func runInboxList(args []string) {
 		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(items, "", "  ")
-		fmt.Println(string(out))
+		printJSON(items)
 		return
 	}
 	if len(items) == 0 {
@@ -138,8 +137,7 @@ func runInboxDecide(decision string, args []string) {
 		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(item, "", "  ")
-		fmt.Println(string(out))
+		printJSON(item)
 		return
 	}
 	switch decision {

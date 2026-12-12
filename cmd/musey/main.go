@@ -1059,8 +1059,7 @@ func runIssueList(args []string) {
 		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(issues, "", "  ")
-		fmt.Println(string(out))
+		printJSON(issues)
 		return
 	}
 	if len(issues) == 0 {
@@ -1179,8 +1178,7 @@ func runIssueRelease(args []string) {
 // outputIssueDetail 打印工单详情；asJSON 时输出原始 JSON，否则输出中文可读版。
 func outputIssueDetail(d client.IssueDetail, asJSON bool) {
 	if asJSON {
-		out, _ := json.MarshalIndent(d, "", "  ")
-		fmt.Println(string(out))
+		printJSON(d)
 		return
 	}
 	project := "待分配"
@@ -1230,8 +1228,7 @@ func runDispatch(args []string) {
 		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(rep, "", "  ")
-		fmt.Println(string(out))
+		printJSON(rep)
 		return
 	}
 	if rep.DryRun {
@@ -1419,8 +1416,7 @@ func runProjectList(args []string) {
 		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(projects, "", "  ")
-		fmt.Println(string(out))
+		printJSON(projects)
 		return
 	}
 	if len(projects) == 0 {
@@ -1462,15 +1458,13 @@ func runProjectArchive(args []string) {
 		fmt.Printf("已归档：%s（状态 %s）\n", p.ID, p.State)
 		return
 	}
-	out, _ := json.MarshalIndent(p, "", "  ")
-	fmt.Println(string(out))
+	printJSON(p)
 }
 
 // outputProject 打印项目详情；asJSON 时输出原始 JSON，否则输出中文可读版。
 func outputProject(p client.ProjectSummary, asJSON bool) {
 	if asJSON {
-		out, _ := json.MarshalIndent(p, "", "  ")
-		fmt.Println(string(out))
+		printJSON(p)
 		return
 	}
 	fmt.Printf("项目：%s\n显示名：%s\n状态：%s\n流程：%s\n并发上限：%d\n工作区根：%s\n默认仓库：%s\n"+
@@ -1549,8 +1543,7 @@ func runRunList(args []string) {
 		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(runs, "", "  ")
-		fmt.Println(string(out))
+		printJSON(runs)
 		return
 	}
 	if len(runs) == 0 {
@@ -1573,8 +1566,7 @@ func runRunShow(args []string) {
 		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(d, "", "  ")
-		fmt.Println(string(out))
+		printJSON(d)
 		return
 	}
 	printRunHeader(d.Run)
@@ -1732,8 +1724,7 @@ func runWorkspaceList(args []string) {
 		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(ws, "", "  ")
-		fmt.Println(string(out))
+		printJSON(ws)
 		return
 	}
 	if len(ws) == 0 {
@@ -1764,8 +1755,7 @@ func runWorkspaceClean(args []string) {
 		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(rep, "", "  ")
-		fmt.Println(string(out))
+		printJSON(rep)
 		return
 	}
 	fmt.Printf("清理工作区（根：%s）\n", rep.Root)
