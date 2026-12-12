@@ -125,6 +125,23 @@ type GateConfig struct {
 // GateRetryUnset 是 gate.retry_limit 未配置时的取值：与「明确配 0＝不回灌」区分开。
 const GateRetryUnset = -1
 
+// RetryConfig 是重试上限（docs/功能规格.md F17/F19，#115）：评审类回灌重试上限 +
+// 一张票的续跑回合总上限。改这里即改上限，不用改代码；到顶把票升级交给人（needs-human）。
+// 0 表示明确不回灌/不续跑；不写这个键（-1）才用默认值。
+type RetryConfig struct {
+	ReviewLimit int // 评审不通过后的回灌重试上限：-1 未配置（默认 2），0 不回灌
+	MaxTurns    int // 一张票的续跑回合总上限：-1 未配置（默认 3），0 不续跑
+}
+
+// RetryUnset 是 retry 段某键未配置时的取值：与「明确配 0＝不回灌/不续跑」区分开。
+const RetryUnset = -1
+
+// 重试上限默认值：评审类最多重试 2 次；一张票最多 3 个续跑回合（票面 #115）。
+const (
+	DefaultReviewRetryLimit = 2
+	DefaultMaxContinueTurns = 3
+)
+
 // BudgetConfig 是预算（日/周/月 token 与成本上限、警告百分比）。
 // 项目级预算与全局预算共用这一结构：0 表示该维度不限；WarnPercent<=0 表示不告警。
 // 成本/运行表（#89/#91）未就绪前只做配置加载与校验。
@@ -151,6 +168,7 @@ type Config struct {
 	Hooks                      HooksConfig
 	Roles                      RolesConfig
 	Gate                       GateConfig
+	Retry                      RetryConfig
 	Dispatch                   DispatchConfig
 	Repos                      []repo.Spec
 	Projects                   map[string]string
@@ -175,6 +193,7 @@ type ProjectConfig struct {
 	Workflow            string
 	Budget              BudgetConfig
 	Gate                GateConfig
+	Retry               RetryConfig
 	Roles               RolesConfig
 	MaxConcurrent       int
 	MaxConcurrentAgents int
@@ -219,6 +238,7 @@ func Load(userPath, repoPath string) (*Config, error) {
 		GitLab:                     GitLabConfig{URL: "https://gitlab.com", TokenEnv: "GITLAB_TOKEN"},
 		Hooks:                      HooksConfig{TimeoutMS: DefaultHookTimeoutMS},
 		Gate:                       GateConfig{RetryLimit: GateRetryUnset},
+		Retry:                      RetryConfig{ReviewLimit: RetryUnset, MaxTurns: RetryUnset},
 		Dispatch: DispatchConfig{
 			ActiveStates:   []string{"todo"},
 			TerminalStates: []string{"done", "failed", "closed"},
@@ -433,6 +453,19 @@ func applyMap(cfg *Config, raw map[string]any) error {
 				g.RetryLimit = cfg.Gate.RetryLimit
 			}
 			cfg.Gate = g
+		case "retry":
+			r, err := parseRetry(val)
+			if err != nil {
+				return err
+			}
+			// 逐键覆盖：本层没写的键沿用上一层的值，免得项目层只写一个键就把另一个抹成默认。
+			if r.ReviewLimit == RetryUnset {
+				r.ReviewLimit = cfg.Retry.ReviewLimit
+			}
+			if r.MaxTurns == RetryUnset {
+				r.MaxTurns = cfg.Retry.MaxTurns
+			}
+			cfg.Retry = r
 		case "dispatch":
 			m, err := asMap(key, val)
 			if err != nil {
@@ -602,6 +635,40 @@ func parseGate(val any) (GateConfig, error) {
 		}
 	}
 	return g, nil
+}
+
+// parseRetry 解析 retry 段：评审重试上限与续跑回合总上限。未知键与坏值点名到具体键（ADR 0007）。
+func parseRetry(val any) (RetryConfig, error) {
+	m, err := asMap("retry", val)
+	if err != nil {
+		return RetryConfig{}, err
+	}
+	r := RetryConfig{ReviewLimit: RetryUnset, MaxTurns: RetryUnset}
+	for k, v := range m {
+		switch k {
+		case "review_limit":
+			n, ok := v.(int)
+			if !ok {
+				return RetryConfig{}, &ConfigError{Key: "retry.review_limit", Expect: "整数，例如 2（0 表示评审不通过不回灌）"}
+			}
+			if n < 0 {
+				return RetryConfig{}, &ConfigError{Key: "retry.review_limit", Expect: "不小于 0 的整数（0 表示不回灌；不写这个键才用默认值）"}
+			}
+			r.ReviewLimit = n
+		case "max_turns":
+			n, ok := v.(int)
+			if !ok {
+				return RetryConfig{}, &ConfigError{Key: "retry.max_turns", Expect: "整数，例如 3（0 表示不续跑）"}
+			}
+			if n < 0 {
+				return RetryConfig{}, &ConfigError{Key: "retry.max_turns", Expect: "不小于 0 的整数（0 表示不续跑；不写这个键才用默认值）"}
+			}
+			r.MaxTurns = n
+		default:
+			return RetryConfig{}, &ConfigError{Key: "retry." + k, Expect: "无法识别的键；retry 下支持：review_limit、max_turns"}
+		}
+	}
+	return r, nil
 }
 
 // parseBudgetInto 解析一份预算映射（项目级 budget 或全局 global_budget 共用）。
@@ -1011,6 +1078,7 @@ func loadOneProject(base *Config, id, path string) (ProjectConfig, error) {
 		Workflow:            eff.Workflow,
 		Budget:              eff.Budget,
 		Gate:                eff.Gate,
+		Retry:               eff.Retry,
 		Roles:               rolesDirsFor(eff, resolveProjectFile(path)),
 		MaxConcurrent:       eff.ProjectMaxConcurrent,
 		MaxConcurrentAgents: eff.MaxConcurrentAgents,
