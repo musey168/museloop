@@ -103,14 +103,25 @@ func usage() {
   version  打印版本`)
 }
 
-// handledCommandHelp 识别 `musey <命令> --help/-h`：命中已知命令时打印其用法并返回 true，
-// 由 main 正常返回（退出码 0），不执行命令本身。未知命令返回 false，交回原分支报错。
+// handledCommandHelp 识别 `musey <命令> [子命令] --help/-h`：命中已知命令时打印其用法并返回 true，
+// 由 main 正常返回（退出码 0），不执行命令本身（历史坑：--help 被当参数去连引擎）。
+// 未知命令返回 false，交回原分支报错。
 func handledCommandHelp(args []string) bool {
-	if len(args) < 2 || (args[1] != "--help" && args[1] != "-h") {
+	if len(args) < 2 {
 		return false
 	}
 	text, ok := commandUsage(args[0])
 	if !ok {
+		return false
+	}
+	help := false
+	for _, a := range args[1:] {
+		if a == "--help" || a == "-h" {
+			help = true
+			break
+		}
+	}
+	if !help {
 		return false
 	}
 	fmt.Print(text)
