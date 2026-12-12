@@ -16,3 +16,6 @@
 # 环境与密钥
 .env
 .secrets/
+
+# 调研过程材料放仓库外，不进版本库
+docs/research/

@@ -90,7 +90,6 @@ English version: [README.en.md](README.en.md)
 | [docs/规格-界面.md](docs/规格-界面.md) | dashboard 页面清单 |
 | [docs/功能选型.md](docs/功能选型.md) | 每条功能取自 Sortie 还是 LoopForge |
 | [docs/adr/](docs/adr/) | 架构决策记录 |
-| [docs/research/](docs/research/) | 调研底稿：开源项目对比、并行规模的证据 |
 | [GLOSSARY.md](GLOSSARY.md) | 术语表 |
 
 ## 借鉴来源
@@ -103,7 +102,7 @@ English version: [README.en.md](README.en.md)
   仓库内策略文件（它的 `WORKFLOW.md` ↔ 我们的仓库层 `museloop.yaml`）、可观测性要求；
   它是 Elixir 参考实现，功能层面我们没有直接采用，只作规格参照
 
-参考仓库在本机 `~/Desktop/museloop-ref/`，只读。抄用其规格或逻辑时按许可证要求注明来源。
+参考仓库在仓库外 `~/Desktop/museloop-ref/`，只读。抄用其规格或逻辑时按许可证要求注明来源。
 
 ## 许可证
 

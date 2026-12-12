@@ -100,7 +100,6 @@ whatever is on the `dev` branch. Full table: [docs/规格-接口.md](docs/规格
 | [docs/规格-界面.md](docs/规格-界面.md) | Dashboard pages |
 | [docs/功能选型.md](docs/功能选型.md) | Which feature came from Sortie and which from LoopForge |
 | [docs/adr/](docs/adr/) | Architecture decision records |
-| [docs/research/](docs/research/) | Research notes: project comparison, evidence on parallel scale |
 | [GLOSSARY.md](GLOSSARY.md) | Glossary |
 
 ## Credits
