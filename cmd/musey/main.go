@@ -71,6 +71,8 @@ func main() {
 		runProject(os.Args[2:])
 	case "run":
 		runRun(os.Args[2:])
+	case "inbox":
+		runInbox(os.Args[2:])
 	case "workspace":
 		runWorkspace(os.Args[2:])
 	case "role":
@@ -96,6 +98,7 @@ func usage() {
   dispatch 手动派一张票（musey dispatch <工单号> [--dry-run]），与自动派工同流程
   project  项目列表、详情与归档（project list / show / archive）
   run      运行历史：列表、详情与实时跟随（run list / show / watch）
+  inbox    待确认收件箱：列出与答复（inbox list / approve / reject / rerun）
   workspace 工作区列表与清理（workspace list / clean，清前先跑 before_remove 钩子）
   role     角色列表与详情（role list / show）
   version  打印版本`)
@@ -135,6 +138,11 @@ func commandUsage(cmd string) (string, bool) {
 		return "用法：musey project list [--all] [--json] | musey project show <标识> [--json] | musey project archive <标识>\n", true
 	case "run":
 		return "用法：musey run list [--issue --status --limit] [--json] | musey run show <运行ID> [--json] | musey run watch <运行ID>\n", true
+	case "inbox":
+		return "用法：musey inbox list [--state pending|approved|rejected|rerun] [--json] | " +
+			"musey inbox approve|reject <条目ID> [--note \"说明\"] [--json] | " +
+			"musey inbox rerun <条目ID> --note \"补充上下文\" [--json]\n" +
+			"待确认收件箱：列出需要人介入的票并答复（批准 / 驳回 / 补充上下文重跑），全局可加 --addr host:port。\n", true
 	case "workspace":
 		return "用法：musey workspace list [--json] | musey workspace clean [--json]\n", true
 	case "role":
