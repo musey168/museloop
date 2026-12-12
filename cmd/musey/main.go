@@ -132,22 +132,23 @@ func handledCommandHelp(args []string) bool {
 func commandUsage(cmd string) (string, bool) {
 	switch cmd {
 	case "init":
-		return "用法：musey init\n生成用户层 ~/.museloop/config.yaml 与仓库层 museloop.yaml 两份配置骨架（已存在则跳过）。\n", true
+		return "用法：musey init [--json]\n生成用户层 ~/.museloop/config.yaml 与仓库层 museloop.yaml 两份配置骨架（已存在则跳过）。\n", true
 	case "doctor":
-		return "用法：musey doctor\n体检 codex、git、配置、磁盘与内存，失败项给出下一步。\n", true
+		return "用法：musey doctor [--json]\n体检 codex、git、配置、磁盘与内存，失败项给出下一步。\n", true
 	case "serve":
 		return "用法：musey serve\n启动引擎（HTTP 只绑 127.0.0.1:7878）。\n", true
 	case "status":
-		return "用法：musey status [--addr host:port]\n经 HTTP 查看引擎健康状态。\n", true
+		return "用法：musey status [--addr host:port] [--json]\n经 HTTP 查看引擎健康状态。\n", true
 	case "issue":
 		return "用法：musey issue list [--status --source --repo --label --q --project] [--json] | " +
 			"musey issue add \"<标题>\" [--json] | musey issue show|claim|release <工单号> [--json]\n", true
 	case "dispatch":
 		return "用法：musey dispatch <工单号> [--dry-run] [--json] [--addr host:port]\n与自动派工同流程；--dry-run 只输出计划，不产生副作用。\n", true
 	case "project":
-		return "用法：musey project list [--all] [--json] | musey project show <标识> [--json] | musey project archive <标识>\n", true
+		return "用法：musey project list [--all] [--json] | musey project show <标识> [--json] | musey project archive <标识> [--json]\n", true
 	case "run":
-		return "用法：musey run list [--issue --status --limit] [--json] | musey run show <运行ID> [--json] | musey run watch <运行ID>\n", true
+		return "用法：musey run list [--issue --status --limit] [--json] | musey run show <运行ID> [--json] | musey run watch <运行ID> [--json]\n" +
+			"watch --json 逐行输出运行详情 JSON（与 GET /api/v1/runs/{运行ID} 同形）。\n", true
 	case "inbox":
 		return "用法：musey inbox list [--state pending|approved|rejected|rerun] [--json] | " +
 			"musey inbox approve|reject <条目ID> [--note \"说明\"] [--json] | " +
@@ -156,7 +157,7 @@ func commandUsage(cmd string) (string, bool) {
 	case "workspace":
 		return "用法：musey workspace list [--json] | musey workspace clean [--json]\n", true
 	case "role":
-		return "用法：musey role list [--json] | musey role show <名字> [--json]\n列出仓库层与个人层角色（同名个人层覆盖仓库层），并标出角色来自哪一层。\n", true
+		return "用法：musey role list [--json] | musey role show <名字> [--json]\n经 HTTP 调 GET /api/v1/roles，列出仓库层与个人层角色（同名个人层覆盖仓库层），并标出角色来自哪一层。\n", true
 	}
 	return "", false
 }
@@ -1447,7 +1448,7 @@ func runProjectShow(args []string) {
 
 // runProjectArchive 经 HTTP 归档一个项目（只归档不删，历史保留）。
 func runProjectArchive(args []string) {
-	addr, asJSON, id := parseIssueTarget(args, "musey project archive <标识>")
+	addr, asJSON, id := parseIssueTarget(args, "musey project archive <标识> [--json]")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	p, err := client.New(addr).ArchiveProject(ctx, id)
