@@ -239,7 +239,7 @@ func TestEveryEndpointErrorContract(t *testing.T) {
 		{"roles 方法", http.MethodPost, "/api/v1/roles", "", 405, "method_not_allowed"},
 		// 不存在
 		{"未知路径", http.MethodGet, "/api/v1/nope", "", 404, "not_found"},
-		{"根路径", http.MethodGet, "/", "", 404, "not_found"},
+		{"未知页面路径", http.MethodGet, "/nope", "", 404, "not_found"},
 		{"缺工单号", http.MethodGet, "/api/v1/issues/", "", 404, "not_found"},
 		{"工单未知动作", http.MethodGet, "/api/v1/issues/file:1/whatever", "", 404, "not_found"},
 		{"工单不存在", http.MethodGet, "/api/v1/issues/file:nope", "", 404, "issue_not_found"},

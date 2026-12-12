@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>museloop</title>
+<script>
+(function () {
+  var theme = "light";
+  try {
+    theme = localStorage.getItem("musey-theme");
+    if (theme !== "light" && theme !== "dark") {
+      theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+  } catch (err) { /* 隐私模式下 localStorage 不可用，按浅色渲染 */ }
+  document.documentElement.dataset.theme = theme;
+})();
+</script>
+<link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+<a class="skip-link" href="#main">跳到主要内容</a>
+<div class="layout">
+  <nav class="sidebar" aria-label="页面导航">
+    <div class="brand">museloop<span class="brand-sub">本地 Agent 调度</span></div>
+    <ul class="nav-list">
+      <li><a href="/" data-page="overview" aria-current="page">总览</a></li>
+      <li><a href="/issues" data-page="issues">工单列表</a></li>
+      <li><a href="/issues/" data-page="issue-detail">工单详情</a></li>
+      <li><a href="/runs" data-page="runs">运行列表</a></li>
+      <li><a href="/runs/" data-page="run-detail">运行详情</a></li>
+      <li><a href="/inbox" data-page="inbox">收件箱</a></li>
+      <li><a href="/costs" data-page="costs">成本与效能</a></li>
+      <li><a href="/workspaces" data-page="workspaces">工作区</a></li>
+      <li><a href="/flows" data-page="flows">流程与角色</a></li>
+      <li><a href="/schedules" data-page="schedules">定时任务</a></li>
+      <li><a href="/diagnostics" data-page="diagnostics">诊断</a></li>
+    </ul>
+    <div class="sidebar-foot">
+      <button type="button" id="theme-toggle" aria-label="切换深浅配色" aria-pressed="false">深色模式</button>
+    </div>
+  </nav>
+  <main id="main" class="content" tabindex="-1">
+    <div id="feedback" class="feedback-area" role="status" aria-live="polite"></div>
+    <div id="page"><p class="loading">加载中…</p></div>
+  </main>
+</div>
+<script src="/assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,316 @@
+/* museloop 设计基座：全部间距/字号/圆角/颜色走 CSS 变量，全站统一。
+   深浅两套配色：浅色为默认，深色由 data-theme="dark" 或系统偏好触发。
+   形态参考 LoopForge web/（MIT，只读参考，未抄代码）。 */
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --font-size-sm: 12px;
+  --font-size-base: 14px;
+  --font-size-lg: 18px;
+  --font-size-xl: 24px;
+  --radius: 8px;
+  --radius-sm: 5px;
+  --color-bg: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-text: #1a1d21;
+  --color-muted: #5c6470;
+  --color-border: #d9dde3;
+  --color-accent: #0b57d0;
+  --color-accent-text: #ffffff;
+  --color-hover: #eceff3;
+  --color-ok: #146c2e;
+  --color-ok-bg: #e6f4ea;
+  --color-err: #b3261e;
+  --color-err-bg: #fce8e6;
+  --color-warn: #8a5a00;
+  --color-warn-bg: #fef3e0;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --color-bg: #16181d;
+  --color-surface: #1f2229;
+  --color-text: #e8eaed;
+  --color-muted: #a6adb8;
+  --color-border: #3a3f4a;
+  --color-accent: #8ab4f8;
+  --color-accent-text: #16181d;
+  --color-hover: #2a2e37;
+  --color-ok: #7ec98f;
+  --color-ok-bg: #1d3324;
+  --color-err: #f2a8a2;
+  --color-err-bg: #3c2321;
+  --color-warn: #e8c07d;
+  --color-warn-bg: #3a2f1a;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    --color-bg: #16181d;
+    --color-surface: #1f2229;
+    --color-text: #e8eaed;
+    --color-muted: #a6adb8;
+    --color-border: #3a3f4a;
+    --color-accent: #8ab4f8;
+    --color-accent-text: #16181d;
+    --color-hover: #2a2e37;
+    --color-ok: #7ec98f;
+    --color-ok-bg: #1d3324;
+    --color-err: #f2a8a2;
+    --color-err-bg: #3c2321;
+    --color-warn: #e8c07d;
+    --color-warn-bg: #3a2f1a;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: var(--space-2);
+  z-index: 10;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  border-radius: var(--radius-sm);
+}
+.skip-link:focus { left: var(--space-2); }
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.layout { display: flex; min-height: 100vh; }
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 216px;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border-right: 1px solid var(--color-border);
+  padding: var(--space-4) var(--space-3);
+  overflow-y: auto;
+}
+
+.brand {
+  font-size: var(--font-size-lg);
+  font-weight: 700;
+  padding: 0 var(--space-2) var(--space-4);
+}
+.brand-sub {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.nav-list { list-style: none; margin: 0; padding: 0; flex: 1; }
+.nav-list a {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-1);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+}
+.nav-list a:hover { background: var(--color-hover); }
+.nav-list a[aria-current="page"] {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+
+.sidebar-foot { padding-top: var(--space-3); border-top: 1px solid var(--color-border); }
+
+.content {
+  flex: 1;
+  margin-left: 216px;
+  padding: var(--space-5) var(--space-6);
+  max-width: 1200px;
+}
+
+h1 { font-size: var(--font-size-xl); margin: 0 0 var(--space-4); }
+h2 { font-size: var(--font-size-lg); margin: var(--space-5) 0 var(--space-3); }
+p { margin: var(--space-2) 0; }
+a { color: var(--color-accent); }
+
+.loading, .empty { color: var(--color-muted); }
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.placeholder {
+  border-left: 3px solid var(--color-warn);
+  background: var(--color-warn-bg);
+}
+.placeholder h2 { margin-top: 0; }
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.stat {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+}
+.stat .stat-label { color: var(--color-muted); font-size: var(--font-size-sm); }
+.stat .stat-value {
+  font-size: var(--font-size-xl);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+th, td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+th { color: var(--color-muted); font-size: var(--font-size-sm); font-weight: 600; }
+tbody tr:hover { background: var(--color-hover); }
+tbody tr:last-child td { border-bottom: none; }
+td.num, th.num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+td.wrap { white-space: normal; word-break: break-all; }
+
+.badge {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+  background: var(--color-bg);
+}
+.badge.ok { color: var(--color-ok); background: var(--color-ok-bg); border-color: transparent; }
+.badge.err { color: var(--color-err); background: var(--color-err-bg); border-color: transparent; }
+.badge.warn { color: var(--color-warn); background: var(--color-warn-bg); border-color: transparent; }
+
+button {
+  font: inherit;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  cursor: pointer;
+}
+button:hover { background: var(--color-hover); }
+button.primary {
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  border-color: transparent;
+}
+button.primary:hover { filter: brightness(1.1); }
+button.danger { color: var(--color-err); border-color: var(--color-err); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.btn-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+
+form.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+  margin-bottom: var(--space-4);
+}
+form.filters label, .field label {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-muted);
+  margin-bottom: var(--space-1);
+}
+input, select, textarea {
+  font: inherit;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.feedback-area { position: sticky; top: 0; z-index: 5; }
+.feedback {
+  display: flex;
+  align-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius);
+  border: 1px solid var(--color-border);
+}
+.feedback.ok { background: var(--color-ok-bg); color: var(--color-ok); }
+.feedback.err { background: var(--color-err-bg); color: var(--color-err); }
+.feedback .feedback-next { color: var(--color-text); }
+.feedback button { margin-left: auto; flex-shrink: 0; }
+
+pre {
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+details { margin: var(--space-2) 0; }
+summary { cursor: pointer; color: var(--color-accent); }
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+.meta-grid .meta-label { color: var(--color-muted); font-size: var(--font-size-sm); }
+.meta-grid .meta-value { font-family: var(--font-mono); word-break: break-all; }
+
+.issue-body { white-space: pre-wrap; }
+.muted { color: var(--color-muted); }
+.mono { font-family: var(--font-mono); }

@@ -111,12 +111,8 @@ func (e *Engine) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/workspaces", e.handleWorkspaceList)
 	mux.HandleFunc("/api/v1/workspaces/clean", e.handleWorkspaceClean)
 	mux.HandleFunc("/api/v1/roles", e.handleRoleList)
-	// 兜底：未命中的路径统一走 404 错误体，而不是 Go 默认的纯文本。
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		WriteError(w, NewAPIError(CatNotFound, "not_found",
-			"接口不存在："+r.URL.Path,
-			"检查请求路径；当前可用接口见 GET /api/v1/health"))
-	})
+	// 兜底：dashboard 页面与静态资源（#127）；未命中的路径仍统一走 404 错误体。
+	mux.HandleFunc("/", handleDashboard)
 	return withMiddleware(mux)
 }
 
