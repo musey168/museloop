@@ -77,8 +77,17 @@ const repoSkeleton = `# museloop 仓库层配置：这个项目怎么跑
 # 角色引用：仓库 roles/ 下的角色
 # roles: [developer]
 
-# 反应配置：CI 失败、评审评论回灌等
-# reactions: {}
+# 反应配置（#124）：七类反馈各自的节奏与上限，改完下一 tick 生效，不用重启引擎。
+# 每类下可写 interval_ms（检查周期）、cooldown_ms（触发后冷却，0 关冷却）、
+# max_attempts（最多触发几次续跑）、backoff_max_ms（连续失败退避封顶），单位毫秒；
+# 不写的键用默认（周期 60000、冷却 300000、次数 3、退避封顶 300000）。
+# 类别：label_commands / ci_failure / review_comments / bot_review / merge_conflicts / auto_merge / merge_completion
+# reactions:
+#   ci_failure:
+#     interval_ms: 60000
+#     max_attempts: 3
+#   review_comments:
+#     max_attempts: 2
 
 # 人工门：需要人介入的节点
 # gates: []

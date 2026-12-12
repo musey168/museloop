@@ -34,7 +34,7 @@ const (
 var topLevelKeys = []string{"workspace", "max_concurrent_agents", "max_concurrent_agents_per_host",
 	"max_concurrent_agents_by_state", "harness", "codex", "repos", "projects", "hooks",
 	"dispatch", "resources", "name", "description", "default_repo", "workflow", "budget",
-	"global_budget", "max_concurrent", "workspace_root", "gitlab", "gate"}
+	"global_budget", "max_concurrent", "workspace_root", "gitlab", "gate", "reactions"}
 
 // DispatchConfig 是调度筛选规则（docs/功能规格.md F07）：生效状态 / 终态状态 / 查询表达式 /
 // 声明式派工规则。生效与终态的差集即可派工的状态；query_filter 在此之上继续收窄候选；
@@ -151,6 +151,7 @@ type Config struct {
 	Hooks                      HooksConfig
 	Roles                      RolesConfig
 	Gate                       GateConfig
+	Reactions                  map[string]ReactionSetting
 	Dispatch                   DispatchConfig
 	Repos                      []repo.Spec
 	Projects                   map[string]string
@@ -219,6 +220,7 @@ func Load(userPath, repoPath string) (*Config, error) {
 		GitLab:                     GitLabConfig{URL: "https://gitlab.com", TokenEnv: "GITLAB_TOKEN"},
 		Hooks:                      HooksConfig{TimeoutMS: DefaultHookTimeoutMS},
 		Gate:                       GateConfig{RetryLimit: GateRetryUnset},
+		Reactions:                  map[string]ReactionSetting{},
 		Dispatch: DispatchConfig{
 			ActiveStates:   []string{"todo"},
 			TerminalStates: []string{"done", "failed", "closed"},
@@ -433,6 +435,10 @@ func applyMap(cfg *Config, raw map[string]any) error {
 				g.RetryLimit = cfg.Gate.RetryLimit
 			}
 			cfg.Gate = g
+		case "reactions":
+			if err := parseReactionsInto(val, cfg.Reactions); err != nil {
+				return err
+			}
 		case "dispatch":
 			m, err := asMap(key, val)
 			if err != nil {

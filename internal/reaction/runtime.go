@@ -86,10 +86,15 @@ func newReport() Report {
 type Runtime struct {
 	store      *store.Store
 	now        func() time.Time
-	policies   map[Kind]Policy
 	fire       FireFunc
 	escalate   EscalateFunc
 	batchLimit int
+
+	// 热重载（#124）：policies 整体快照替换，读写同一把 reloadMu，读方永远拿到完整一份。
+	// 与下面管探测器的 mu 分开，热重载不与探测器注册互相阻塞。
+	reloadMu      sync.RWMutex
+	policies      map[Kind]Policy
+	lastReloadErr error
 
 	mu        sync.RWMutex
 	detectors map[Kind]Detector
@@ -104,10 +109,7 @@ func New(c Config) (*Runtime, error) {
 	if now == nil {
 		now = func() time.Time { return time.Now().UTC() }
 	}
-	policies := make(map[Kind]Policy, len(Kinds))
-	for _, k := range Kinds {
-		policies[k] = c.Policies[k].normalized()
-	}
+	policies := normalizedPolicies(c.Policies)
 	limit := c.BatchLimit
 	if limit <= 0 {
 		limit = 100
@@ -194,7 +196,7 @@ func (r *Runtime) tickKind(ctx context.Context, kind Kind, now time.Time, mu *sy
 	r.mu.RLock()
 	det := r.detectors[kind]
 	r.mu.RUnlock()
-	policy := r.policies[kind]
+	policy := r.policyFor(kind)
 
 	for _, rec := range due {
 		iss, err := r.store.GetIssue(ctx, rec.IssueID)
