@@ -26,7 +26,6 @@ import (
 	"github.com/musey168/museloop/internal/harness/codex"
 	"github.com/musey168/museloop/internal/pricing"
 	"github.com/musey168/museloop/internal/repo"
-	"github.com/musey168/museloop/internal/role"
 	"github.com/musey168/museloop/internal/scheduler"
 	"github.com/musey168/museloop/internal/server"
 	"github.com/musey168/museloop/internal/store"
@@ -56,9 +55,9 @@ func main() {
 	case "version", "--version", "-v":
 		fmt.Println("musey", version)
 	case "init":
-		runInit()
+		runInit(os.Args[2:])
 	case "doctor":
-		runDoctor()
+		runDoctor(os.Args[2:])
 	case "serve":
 		runServe()
 	case "status":
@@ -151,12 +150,20 @@ func commandUsage(cmd string) (string, bool) {
 	return "", false
 }
 
-func runInit() {
+func runInit(args []string) {
+	asJSON := hasJSONFlag(args)
 	cwd, _ := os.Getwd()
 	results, err := config.WriteSkeletons(config.UserConfigPath(), config.RepoConfigPath(cwd))
 	if err != nil {
+		if asJSON {
+			failJSON("init_failed", "musey init 失败："+err.Error(), "确认配置目录可写后重试 musey init")
+		}
 		fmt.Fprintln(os.Stderr, "musey init 失败："+err.Error())
 		os.Exit(1)
+	}
+	if asJSON {
+		printJSON(initResults(results))
+		return
 	}
 	for _, r := range results {
 		if r.Created {
@@ -168,18 +175,64 @@ func runInit() {
 	fmt.Println("下一步：按注释填好待填项，再运行 musey doctor 体检。")
 }
 
-func runDoctor() {
+// initFileResult 是 init 的机器可读结果：哪份配置、是新建还是已存在。
+type initFileResult struct {
+	Path    string `json:"path"`
+	Created bool   `json:"created"`
+}
+
+func initResults(results []config.FileResult) []initFileResult {
+	out := make([]initFileResult, 0, len(results))
+	for _, r := range results {
+		out = append(out, initFileResult{Path: r.Path, Created: r.Created})
+	}
+	return out
+}
+
+// doctorCheckResult 是体检项的机器可读结果，等级用 ok/warn/fail 供脚本判断。
+type doctorCheckResult struct {
+	Name   string `json:"name"`
+	Level  string `json:"level"`
+	Detail string `json:"detail"`
+	Next   string `json:"next,omitempty"`
+}
+
+func doctorLevel(l doctor.Level) string {
+	switch l {
+	case doctor.OK:
+		return "ok"
+	case doctor.Warn:
+		return "warn"
+	default:
+		return "fail"
+	}
+}
+
+func runDoctor(args []string) {
+	asJSON := hasJSONFlag(args)
 	cwd, _ := os.Getwd()
 	checks := doctor.Run(config.UserConfigPath(), config.RepoConfigPath(cwd))
 	hasFail := false
+	results := make([]doctorCheckResult, 0, len(checks))
 	for _, c := range checks {
+		results = append(results, doctorCheckResult{Name: c.Name, Level: doctorLevel(c.Level), Detail: c.Detail, Next: c.Next})
+		if c.Level == doctor.Fail {
+			hasFail = true
+		}
+		if asJSON {
+			continue
+		}
 		fmt.Printf("[%s] %s：%s\n", c.Level, c.Name, c.Detail)
 		if c.Next != "" {
 			fmt.Printf("        下一步：%s\n", c.Next)
 		}
-		if c.Level == doctor.Fail {
-			hasFail = true
+	}
+	if asJSON {
+		printJSON(results)
+		if hasFail {
+			os.Exit(1)
 		}
+		return
 	}
 	if hasFail {
 		os.Exit(1)
@@ -907,25 +960,30 @@ func wireManualDispatcher(cfg *config.Config, st *store.Store, engine *server.En
 // 支持 --addr host:port 覆盖地址，默认与引擎监听地址一致。
 func runStatus(args []string) {
 	addr := server.ListenAddr
+	asJSON := false
 	for i := 0; i < len(args); i++ {
-		if args[i] == "--addr" && i+1 < len(args) {
-			addr = args[i+1]
-			i++
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
+		case "--json":
+			asJSON = true
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
+			os.Exit(1)
 		}
 	}
-
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	h, err := client.New(addr).Health(ctx)
 	if err != nil {
-		var ae *client.APIError
-		if errors.As(err, &ae) {
-			fmt.Fprintf(os.Stderr, "引擎不可用：%s\n下一步：%s\n", ae.Message, ae.Next)
-		} else {
-			fmt.Fprintln(os.Stderr, err.Error())
-			fmt.Fprintf(os.Stderr, "下一步：先运行 musey serve 启动引擎（监听 %s）\n", addr)
-		}
-		os.Exit(1)
+		failClient(err, addr, asJSON)
+	}
+	if asJSON {
+		printJSON(h)
+		return
 	}
 	fmt.Printf("引擎状态：%s\n版本：%s\n最后心跳：%s\n", h.Status, h.Version, h.LastTick.Format(time.RFC3339))
 }
@@ -989,7 +1047,7 @@ func runIssueList(args []string) {
 	defer cancel()
 	issues, err := client.New(addr).ListIssues(ctx, q)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		out, _ := json.MarshalIndent(issues, "", "  ")
@@ -1032,7 +1090,7 @@ func runIssueAdd(args []string) {
 	defer cancel()
 	d, err := client.New(addr).CreateIssue(ctx, title, "")
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		outputIssueDetail(d, true)
@@ -1076,7 +1134,7 @@ func runIssueShow(args []string) {
 	defer cancel()
 	d, err := client.New(addr).GetIssue(ctx, id)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	outputIssueDetail(d, asJSON)
 }
@@ -1089,7 +1147,7 @@ func runIssueClaim(args []string) {
 	defer cancel()
 	d, err := client.New(addr).ClaimIssue(ctx, id, holder)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if !asJSON {
 		fmt.Printf("已认领：%s（持有人 %s，第 %d 次尝试）\n", d.ID, d.ClaimedBy, d.Attempt)
@@ -1104,7 +1162,7 @@ func runIssueRelease(args []string) {
 	defer cancel()
 	d, err := client.New(addr).ReleaseIssue(ctx, id)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if !asJSON {
 		fmt.Printf("已释放：%s（状态回到 %s）\n", d.ID, d.Status)
@@ -1165,7 +1223,7 @@ func runDispatch(args []string) {
 	defer cancel()
 	rep, err := client.New(addr).DispatchIssue(ctx, id, dryRun)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		out, _ := json.MarshalIndent(rep, "", "  ")
@@ -1215,15 +1273,18 @@ func printDispatchOutcome(rep client.DispatchReport) {
 	fmt.Printf("已推进到待确认（waiting_human），可用 musey issue show %s 查看。\n", id)
 }
 
-// failClient 把客户端错误按统一格式打到 stderr 并退出。
-func failClient(err error, addr string) {
+// failClient 把客户端错误按统一格式打到 stderr 并退出；asJSON 时 stdout 另给可解析的统一错误体。
+// 错误码与说明原样取自接口错误体，命令行不另造一套说法（规格-接口 · 错误约定）。
+func failClient(err error, addr string, asJSON bool) {
+	code, message, next := "engine_unavailable", err.Error(), "先运行 musey serve 启动引擎（监听 "+addr+"）"
 	var ae *client.APIError
 	if errors.As(err, &ae) {
-		fmt.Fprintf(os.Stderr, "请求失败：%s\n下一步：%s\n", ae.Message, ae.Next)
-	} else {
-		fmt.Fprintln(os.Stderr, err.Error())
-		fmt.Fprintf(os.Stderr, "下一步：先运行 musey serve 启动引擎（监听 %s）\n", addr)
+		code, message, next = ae.Code, ae.Message, ae.Next
 	}
+	if asJSON {
+		failJSON(code, message, next)
+	}
+	fmt.Fprintf(os.Stderr, "请求失败：%s\n下一步：%s\n", message, next)
 	os.Exit(1)
 }
 
@@ -1353,7 +1414,7 @@ func runProjectList(args []string) {
 	defer cancel()
 	projects, err := client.New(addr).ListProjects(ctx, all)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		out, _ := json.MarshalIndent(projects, "", "  ")
@@ -1381,7 +1442,7 @@ func runProjectShow(args []string) {
 	defer cancel()
 	p, err := client.New(addr).GetProject(ctx, id)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	outputProject(p, asJSON)
 }
@@ -1393,7 +1454,7 @@ func runProjectArchive(args []string) {
 	defer cancel()
 	p, err := client.New(addr).ArchiveProject(ctx, id)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if !asJSON {
 		fmt.Printf("已归档：%s（状态 %s）\n", p.ID, p.State)
@@ -1485,7 +1546,7 @@ func runRunList(args []string) {
 	defer cancel()
 	runs, err := client.New(addr).ListRuns(ctx, issueID, status, limit)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		out, _ := json.MarshalIndent(runs, "", "  ")
@@ -1509,7 +1570,7 @@ func runRunShow(args []string) {
 	defer cancel()
 	d, err := client.New(addr).GetRun(ctx, id)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		out, _ := json.MarshalIndent(d, "", "  ")
@@ -1536,27 +1597,48 @@ func runRunShow(args []string) {
 }
 
 // runRunWatch 轮询跟随某次运行的实时输出，直到运行进入终态。
+// --json 时逐行输出运行详情 JSON（与 GET /api/v1/runs/{运行ID} 同形），供脚本边跑边解析。
 func runRunWatch(args []string) {
-	addr, _, id := parseIssueTarget(args, "musey run watch <运行ID>")
+	addr, asJSON, id := parseIssueTarget(args, "musey run watch <运行ID> [--json]")
 	c := client.New(addr)
-	fmt.Printf("跟随运行 %s（Ctrl-C 退出）\n", id)
+	if !asJSON {
+		fmt.Printf("跟随运行 %s（Ctrl-C 退出）\n", id)
+	}
 	lastID := int64(0)
+	lastStatus := ""
 	for {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		d, err := c.GetRun(ctx, id)
 		cancel()
 		if err != nil {
-			failClient(err, addr)
+			failClient(err, addr, asJSON)
 		}
-		for _, e := range d.Events {
-			if e.ID > lastID {
-				printRunEvent(e)
-				lastID = e.ID
+		if asJSON {
+			// 只在有新事件或状态变化时吐一行，避免空转刷屏。
+			if len(d.Events) > 0 && d.Events[len(d.Events)-1].ID > lastID || d.Status != lastStatus {
+				out, merr := json.Marshal(d)
+				if merr != nil {
+					failJSON("internal_error", "运行详情编码失败："+merr.Error(), "查看引擎日志并把此现象反馈给开发者")
+				}
+				fmt.Println(string(out))
+			}
+		} else {
+			for _, e := range d.Events {
+				if e.ID > lastID {
+					printRunEvent(e)
+					lastID = e.ID
+				}
 			}
 		}
+		if len(d.Events) > 0 {
+			lastID = d.Events[len(d.Events)-1].ID
+		}
+		lastStatus = d.Status
 		if d.Status != "running" {
-			fmt.Printf("— 运行结束：%s（%s），耗时 %s，成本 $%.4f\n",
-				d.Status, orDash(d.ExitReason), runDuration(d.Run), d.CostUSD)
+			if !asJSON {
+				fmt.Printf("— 运行结束：%s（%s），耗时 %s，成本 $%.4f\n",
+					d.Status, orDash(d.ExitReason), runDuration(d.Run), d.CostUSD)
+			}
 			return
 		}
 		time.Sleep(700 * time.Millisecond)
@@ -1649,7 +1731,7 @@ func runWorkspaceList(args []string) {
 	defer cancel()
 	ws, err := client.New(addr).ListWorkspaces(ctx)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		out, _ := json.MarshalIndent(ws, "", "  ")
@@ -1681,7 +1763,7 @@ func runWorkspaceClean(args []string) {
 	defer cancel()
 	rep, err := client.New(addr).CleanWorkspaces(ctx)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		out, _ := json.MarshalIndent(rep, "", "  ")
@@ -1703,7 +1785,7 @@ func runWorkspaceClean(args []string) {
 	}
 }
 
-// ===== role 子命令（本地读取角色文件，不经引擎；与 GET /api/v1/roles 共用 internal/role）=====
+// ===== role 子命令（经 HTTP 调 GET /api/v1/roles，与界面同一套接口）=====
 
 // runRole 分派 role 子命令：list / show。
 func runRole(args []string) {
@@ -1726,21 +1808,16 @@ func runRole(args []string) {
 	}
 }
 
-// loadRolesFromConfig 按当前仓库与用户层配置解析角色两层目录并加载。
-func loadRolesFromConfig() ([]role.Role, error) {
-	cwd, _ := os.Getwd()
-	cfg, err := config.Load(config.UserConfigPath(), config.RepoConfigPath(cwd))
-	if err != nil {
-		return nil, fmt.Errorf("读取配置失败：%w", err)
-	}
-	return role.Load(cfg.Roles.RepoDir, cfg.Roles.PersonalDir)
-}
-
 // runRoleList 列出两层角色，标出名字、来源层与文件路径。
 func runRoleList(args []string) {
-	asJSON := false
-	for _, a := range args {
-		switch a {
+	addr, asJSON := server.ListenAddr, false
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
 		case "--json":
 			asJSON = true
 		case "-h", "--help":
@@ -1749,18 +1826,18 @@ func runRoleList(args []string) {
 			}
 			return
 		default:
-			fmt.Fprintf(os.Stderr, "未知参数：%s\n", a)
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", args[i])
 			os.Exit(1)
 		}
 	}
-	roles, err := loadRolesFromConfig()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	roles, err := client.New(addr).ListRoles(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "加载角色失败："+err.Error())
-		os.Exit(1)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(roles, "", "  ")
-		fmt.Println(string(out))
+		printJSON(roles)
 		return
 	}
 	if len(roles) == 0 {
@@ -1774,10 +1851,15 @@ func runRoleList(args []string) {
 
 // runRoleShow 显示单个角色详情（个人层优先）。
 func runRoleShow(args []string) {
-	asJSON := false
+	addr, asJSON := server.ListenAddr, false
 	name := ""
-	for _, a := range args {
-		switch a {
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--addr":
+			if i+1 < len(args) {
+				addr = args[i+1]
+				i++
+			}
 		case "--json":
 			asJSON = true
 		case "-h", "--help":
@@ -1787,9 +1869,9 @@ func runRoleShow(args []string) {
 			return
 		default:
 			if name == "" {
-				name = a
+				name = args[i]
 			} else {
-				fmt.Fprintf(os.Stderr, "多余参数：%s\n", a)
+				fmt.Fprintf(os.Stderr, "多余参数：%s\n", args[i])
 				os.Exit(1)
 			}
 		}
@@ -1798,27 +1880,37 @@ func runRoleShow(args []string) {
 		fmt.Fprintln(os.Stderr, "用法：musey role show <名字> [--json]")
 		os.Exit(1)
 	}
-	cwd, _ := os.Getwd()
-	cfg, err := config.Load(config.UserConfigPath(), config.RepoConfigPath(cwd))
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	roles, err := client.New(addr).ListRoles(ctx)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "读取配置失败："+err.Error())
-		os.Exit(1)
+		failClient(err, addr, asJSON)
 	}
-	r, err := role.LoadOne(cfg.Roles.RepoDir, cfg.Roles.PersonalDir, name)
-	if err != nil {
-		fmt.Fprintln(os.Stderr, "加载角色失败："+err.Error())
+	var found *client.Role
+	for i := range roles {
+		if roles[i].Name == name {
+			found = &roles[i]
+			break
+		}
+	}
+	if found == nil {
+		message := "角色不存在：" + name
+		next := "先运行 musey role list 查看现有角色名"
+		if asJSON {
+			failJSON("role_not_found", message, next)
+		}
+		fmt.Fprintf(os.Stderr, "%s\n下一步：%s\n", message, next)
 		os.Exit(1)
 	}
 	if asJSON {
-		out, _ := json.MarshalIndent(r, "", "  ")
-		fmt.Println(string(out))
+		printJSON(found)
 		return
 	}
-	outputRole(r)
+	outputRole(*found)
 }
 
 // outputRole 打印角色详情的中文可读版。
-func outputRole(r role.Role) {
+func outputRole(r client.Role) {
 	fmt.Printf("角色：%s\n来源：%s\n文件：%s\n", r.Name, layerLabel(r.Layer), r.Path)
 	fmt.Printf("提示词：\n%s\n", strings.TrimRight(r.Prompt, "\n"))
 	if len(r.Rules) > 0 {
@@ -1848,12 +1940,12 @@ func outputRole(r role.Role) {
 }
 
 // layerLabel 把来源层转成中文展示。
-func layerLabel(l role.Layer) string {
+func layerLabel(l string) string {
 	switch l {
-	case role.LayerPersonal:
+	case "personal":
 		return "个人层"
-	case role.LayerRepo:
+	case "repo":
 		return "仓库层"
 	}
-	return string(l)
+	return l
 }

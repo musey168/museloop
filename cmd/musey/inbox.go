@@ -74,7 +74,7 @@ func runInboxList(args []string) {
 	defer cancel()
 	items, err := client.New(addr).ListInbox(ctx, state)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		out, _ := json.MarshalIndent(items, "", "  ")
@@ -138,7 +138,7 @@ func runInboxDecide(decision string, args []string) {
 	defer cancel()
 	item, err := client.New(addr).DecideInbox(ctx, id, decision, note)
 	if err != nil {
-		failClient(err, addr)
+		failClient(err, addr, asJSON)
 	}
 	if asJSON {
 		out, _ := json.MarshalIndent(item, "", "  ")
