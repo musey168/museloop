@@ -1,57 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="museloop: an agent scheduling layer">
-<style>text{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}</style>
-<rect width="1200" height="400" fill="#faf9f5"/>
-<text x="72" y="126" font-size="74" font-weight="700" letter-spacing="-1.5" fill="#1d1c19">museloop</text>
-<text x="72" y="170" font-size="26" font-weight="600" fill="#c2491d">An agent scheduling layer</text>
-<text x="72" y="210" font-size="18" fill="#6e6b64">Watches the board, picks up tasks, hands them to</text>
-<text x="72" y="238" font-size="18" fill="#6e6b64">the Codex CLI inside an isolated worktree, then</text>
-<text x="72" y="266" font-size="18" fill="#6e6b64">verifies the result, opens the PR, handles the feedback,</text>
-<text x="72" y="294" font-size="18" fill="#6e6b64">and moves on to the next task.</text>
-<rect x="72" y="316" width="129" height="34" rx="17" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.2"/>
-<text x="137" y="338" font-size="15" fill="#6e6b64" text-anchor="middle">GitHub Issues</text>
-<rect x="213" y="316" width="129" height="34" rx="17" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.2"/>
-<text x="278" y="338" font-size="15" fill="#6e6b64" text-anchor="middle">GitLab Issues</text>
-<rect x="355" y="316" width="106" height="34" rx="17" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.2"/>
-<text x="408" y="338" font-size="15" fill="#6e6b64" text-anchor="middle">File tasks</text>
-<rect x="473" y="316" width="137" height="34" rx="17" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.2"/>
-<text x="541" y="338" font-size="15" fill="#6e6b64" text-anchor="middle">Built-in board</text>
-<rect x="600" y="96" width="160" height="56" rx="14" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
-<circle cx="628" cy="124.0" r="12" fill="#fff4ee" stroke="#c2491d" stroke-width="1.3"/>
-<text x="628" y="128.5" font-size="13" font-weight="700" fill="#c2491d" text-anchor="middle">1</text>
-<text x="648" y="130.0" font-size="17" font-weight="600" fill="#1d1c19">Claim</text>
-<path d="M766 124.0H784" stroke="#6e6b64" stroke-width="1.6" marker-end="url(#ar)"/>
-<rect x="790" y="96" width="160" height="56" rx="14" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
-<circle cx="818" cy="124.0" r="12" fill="#fff4ee" stroke="#c2491d" stroke-width="1.3"/>
-<text x="818" y="128.5" font-size="13" font-weight="700" fill="#c2491d" text-anchor="middle">2</text>
-<text x="838" y="130.0" font-size="17" font-weight="600" fill="#1d1c19">Isolate</text>
-<path d="M956 124.0H974" stroke="#6e6b64" stroke-width="1.6" marker-end="url(#ar)"/>
-<rect x="980" y="96" width="160" height="56" rx="14" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
-<circle cx="1008" cy="124.0" r="12" fill="#fff4ee" stroke="#c2491d" stroke-width="1.3"/>
-<text x="1008" y="128.5" font-size="13" font-weight="700" fill="#c2491d" text-anchor="middle">3</text>
-<text x="1028" y="130.0" font-size="17" font-weight="600" fill="#1d1c19">Dispatch</text>
-<rect x="600" y="204" width="160" height="56" rx="14" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
-<circle cx="628" cy="232.0" r="12" fill="#fff4ee" stroke="#c2491d" stroke-width="1.3"/>
-<text x="628" y="236.5" font-size="13" font-weight="700" fill="#c2491d" text-anchor="middle">4</text>
-<text x="648" y="238.0" font-size="17" font-weight="600" fill="#1d1c19">Verify</text>
-<path d="M766 232.0H784" stroke="#6e6b64" stroke-width="1.6" marker-end="url(#ar)"/>
-<rect x="790" y="204" width="160" height="56" rx="14" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
-<circle cx="818" cy="232.0" r="12" fill="#fff4ee" stroke="#c2491d" stroke-width="1.3"/>
-<text x="818" y="236.5" font-size="13" font-weight="700" fill="#c2491d" text-anchor="middle">5</text>
-<text x="838" y="238.0" font-size="17" font-weight="600" fill="#1d1c19">Feed back</text>
-<path d="M956 232.0H974" stroke="#6e6b64" stroke-width="1.6" marker-end="url(#ar)"/>
-<rect x="980" y="204" width="160" height="56" rx="14" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.3"/>
-<circle cx="1008" cy="232.0" r="12" fill="#fff4ee" stroke="#c2491d" stroke-width="1.3"/>
-<text x="1008" y="236.5" font-size="13" font-weight="700" fill="#c2491d" text-anchor="middle">6</text>
-<text x="1028" y="238.0" font-size="17" font-weight="600" fill="#1d1c19">Human gate</text>
-<text x="600" y="292" font-size="14" font-weight="600" fill="#c2491d">Observation</text>
-<rect x="600" y="304" width="88" height="30" rx="15" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="644" y="324" font-size="14" fill="#6e6b64" text-anchor="middle">dashboard</text>
-<rect x="698" y="304" width="80" height="30" rx="15" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="738" y="324" font-size="14" fill="#6e6b64" text-anchor="middle">JSON API</text>
-<rect x="788" y="304" width="95" height="30" rx="15" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="835" y="324" font-size="14" fill="#6e6b64" text-anchor="middle">Prometheus</text>
-<rect x="893" y="304" width="109" height="30" rx="15" fill="#ffffff" stroke="#d6d3cb" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="947" y="324" font-size="14" fill="#6e6b64" text-anchor="middle">Review inbox</text>
-<rect x="72" y="372" width="1056" height="3" rx="1.5" fill="#c2491d" opacity="0.85"/>
-<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6e6b64"/></marker></defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="museloop">
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}</style>
+<defs><pattern id="dots" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#1d1c19" opacity="0.09"/></pattern></defs>
+<rect width="1200" height="360" fill="#faf9f5"/>
+<rect width="1200" height="360" fill="url(#dots)"/>
+<rect x="572" y="56" width="56" height="56" rx="15" fill="#c2491d"/>
+<path d="M589 76H611M589 76V608" stroke="#faf9f5" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="589" cy="76" r="4.2" fill="#faf9f5"/>
+<circle cx="611" cy="76" r="4.2" fill="#faf9f5"/>
+<circle cx="589" cy="92" r="4.2" fill="#faf9f5"/>
+<circle cx="611" cy="92" r="4.2" fill="#faf9f5" opacity="0.45"/>
+<text x="600" y="196" font-size="92" font-weight="700" letter-spacing="-2" fill="#1d1c19" text-anchor="middle">museloop</text>
+<text x="600" y="244" font-size="24" fill="#6e6b64" text-anchor="middle">An agent scheduling layer: watch, dispatch, verify, feed back — humans sign off</text>
+<rect x="540" y="296" width="120" height="3" rx="1.5" fill="#c2491d"/>
 </svg>

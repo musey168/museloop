@@ -1,56 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="museloop：Agent 调度层，盯看板捡任务，派给 Codex CLI 在隔离 worktree 里执行，自己验证、自己提 PR、自己接反馈">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="museloop">
 <style>text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif}</style>
-<rect width="1200" height="400" fill="#151412"/>
-<text x="72" y="132" font-size="74" font-weight="700" letter-spacing="-1.5" fill="#f1efe9">museloop</text>
-<text x="72" y="178" font-size="26" font-weight="600" fill="#ef8a62">Agent 调度层</text>
-<text x="72" y="222" font-size="18" fill="#a29e95">盯看板、捡任务，把活派给 Codex CLI</text>
-<text x="72" y="252" font-size="18" fill="#a29e95">在隔离的 worktree 里执行，</text>
-<text x="72" y="282" font-size="18" fill="#a29e95">自己验证、自己提 PR、自己接反馈，然后接着干下一个。</text>
-<rect x="72" y="316" width="129" height="34" rx="17" fill="#1e1d1a" stroke="#45433d" stroke-width="1.2"/>
-<text x="137" y="338" font-size="15" fill="#a29e95" text-anchor="middle">GitHub Issues</text>
-<rect x="213" y="316" width="129" height="34" rx="17" fill="#1e1d1a" stroke="#45433d" stroke-width="1.2"/>
-<text x="278" y="338" font-size="15" fill="#a29e95" text-anchor="middle">GitLab Issues</text>
-<rect x="355" y="316" width="103" height="34" rx="17" fill="#1e1d1a" stroke="#45433d" stroke-width="1.2"/>
-<text x="406" y="338" font-size="15" fill="#a29e95" text-anchor="middle">文件型任务</text>
-<rect x="470" y="316" width="103" height="34" rx="17" fill="#1e1d1a" stroke="#45433d" stroke-width="1.2"/>
-<text x="521" y="338" font-size="15" fill="#a29e95" text-anchor="middle">内建需求板</text>
-<rect x="600" y="100" width="160" height="56" rx="14" fill="#1e1d1a" stroke="#45433d" stroke-width="1.3"/>
-<circle cx="628" cy="128.0" r="12" fill="#2a1f1a" stroke="#ef8a62" stroke-width="1.3"/>
-<text x="628" y="132.5" font-size="13" font-weight="700" fill="#ef8a62" text-anchor="middle">1</text>
-<text x="650" y="134.0" font-size="18" font-weight="600" fill="#f1efe9">认领</text>
-<path d="M766 128.0H784" stroke="#a29e95" stroke-width="1.6" marker-end="url(#ar)"/>
-<rect x="790" y="100" width="160" height="56" rx="14" fill="#1e1d1a" stroke="#45433d" stroke-width="1.3"/>
-<circle cx="818" cy="128.0" r="12" fill="#2a1f1a" stroke="#ef8a62" stroke-width="1.3"/>
-<text x="818" y="132.5" font-size="13" font-weight="700" fill="#ef8a62" text-anchor="middle">2</text>
-<text x="840" y="134.0" font-size="18" font-weight="600" fill="#f1efe9">隔离</text>
-<path d="M956 128.0H974" stroke="#a29e95" stroke-width="1.6" marker-end="url(#ar)"/>
-<rect x="980" y="100" width="160" height="56" rx="14" fill="#1e1d1a" stroke="#45433d" stroke-width="1.3"/>
-<circle cx="1008" cy="128.0" r="12" fill="#2a1f1a" stroke="#ef8a62" stroke-width="1.3"/>
-<text x="1008" y="132.5" font-size="13" font-weight="700" fill="#ef8a62" text-anchor="middle">3</text>
-<text x="1030" y="134.0" font-size="18" font-weight="600" fill="#f1efe9">派工</text>
-<rect x="600" y="208" width="160" height="56" rx="14" fill="#1e1d1a" stroke="#45433d" stroke-width="1.3"/>
-<circle cx="628" cy="236.0" r="12" fill="#2a1f1a" stroke="#ef8a62" stroke-width="1.3"/>
-<text x="628" y="240.5" font-size="13" font-weight="700" fill="#ef8a62" text-anchor="middle">4</text>
-<text x="650" y="242.0" font-size="18" font-weight="600" fill="#f1efe9">四层验证</text>
-<path d="M766 236.0H784" stroke="#a29e95" stroke-width="1.6" marker-end="url(#ar)"/>
-<rect x="790" y="208" width="160" height="56" rx="14" fill="#1e1d1a" stroke="#45433d" stroke-width="1.3"/>
-<circle cx="818" cy="236.0" r="12" fill="#2a1f1a" stroke="#ef8a62" stroke-width="1.3"/>
-<text x="818" y="240.5" font-size="13" font-weight="700" fill="#ef8a62" text-anchor="middle">5</text>
-<text x="840" y="242.0" font-size="18" font-weight="600" fill="#f1efe9">回灌重试</text>
-<path d="M956 236.0H974" stroke="#a29e95" stroke-width="1.6" marker-end="url(#ar)"/>
-<rect x="980" y="208" width="160" height="56" rx="14" fill="#1e1d1a" stroke="#45433d" stroke-width="1.3"/>
-<circle cx="1008" cy="236.0" r="12" fill="#2a1f1a" stroke="#ef8a62" stroke-width="1.3"/>
-<text x="1008" y="240.5" font-size="13" font-weight="700" fill="#ef8a62" text-anchor="middle">6</text>
-<text x="1030" y="242.0" font-size="18" font-weight="600" fill="#f1efe9">人工放行</text>
-<text x="600" y="300" font-size="14" font-weight="600" fill="#ef8a62">观察面</text>
-<rect x="600" y="314" width="88" height="30" rx="15" fill="#1e1d1a" stroke="#45433d" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="644" y="334" font-size="14" fill="#a29e95" text-anchor="middle">dashboard</text>
-<rect x="698" y="314" width="80" height="30" rx="15" fill="#1e1d1a" stroke="#45433d" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="738" y="334" font-size="14" fill="#a29e95" text-anchor="middle">JSON API</text>
-<rect x="788" y="314" width="95" height="30" rx="15" fill="#1e1d1a" stroke="#45433d" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="835" y="334" font-size="14" fill="#a29e95" text-anchor="middle">Prometheus</text>
-<rect x="893" y="314" width="106" height="30" rx="15" fill="#1e1d1a" stroke="#45433d" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text x="946" y="334" font-size="14" fill="#a29e95" text-anchor="middle">待确认收件箱</text>
-<rect x="72" y="372" width="1056" height="3" rx="1.5" fill="#ef8a62" opacity="0.85"/>
-<defs><marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#a29e95"/></marker></defs>
+<defs><pattern id="dots" width="30" height="30" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#f1efe9" opacity="0.10"/></pattern></defs>
+<rect width="1200" height="360" fill="#151412"/>
+<rect width="1200" height="360" fill="url(#dots)"/>
+<rect x="572" y="56" width="56" height="56" rx="15" fill="#ef8a62"/>
+<path d="M589 76H611M589 76V608" stroke="#151412" stroke-width="2.4" stroke-linecap="round"/>
+<circle cx="589" cy="76" r="4.2" fill="#151412"/>
+<circle cx="611" cy="76" r="4.2" fill="#151412"/>
+<circle cx="589" cy="92" r="4.2" fill="#151412"/>
+<circle cx="611" cy="92" r="4.2" fill="#151412" opacity="0.45"/>
+<text x="600" y="196" font-size="92" font-weight="700" letter-spacing="-2" fill="#f1efe9" text-anchor="middle">museloop</text>
+<text x="600" y="244" font-size="24" fill="#a29e95" text-anchor="middle">Agent 调度层：盯看板、派工、验证、回灌，人只在最后拍板</text>
+<rect x="540" y="296" width="120" height="3" rx="1.5" fill="#ef8a62"/>
 </svg>
