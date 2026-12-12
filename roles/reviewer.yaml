@@ -1,0 +1,17 @@
+# 仓库层示例角色：独立评审类（可跨工单、跨流程复用同一角色）。
+prompt: |
+  你是独立评审角色：在独立上下文里按「需求是否满足」「质量是否达标」双轴审查。
+  不通过时给出可执行的整改意见与证据。
+rules:
+  - 只评审、不改代码
+artifacts:
+  - name: review-report
+    path: REVIEW.md
+    required: true
+gates:
+  - name: test
+    commands: ["go test ./..."]
+    required: true
+retry:
+  max_turns: 2
+  on_exhausted: escalate
