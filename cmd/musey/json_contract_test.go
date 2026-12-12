@@ -16,7 +16,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/musey168/museloop/internal/harness"
+	"github.com/musey168/museloop/internal/harness/harnesstest"
 	"github.com/musey168/museloop/internal/model"
+	"github.com/musey168/museloop/internal/repo"
+	"github.com/musey168/museloop/internal/scheduler"
 	"github.com/musey168/museloop/internal/server"
 	"github.com/musey168/museloop/internal/store"
 	"github.com/musey168/museloop/internal/workspace"
@@ -260,6 +264,121 @@ func apiPost(t *testing.T, base, path string) []byte {
 		t.Fatalf("POST %s 状态码 = %d：%s", path, resp.StatusCode, body)
 	}
 	return body
+}
+
+// dispatch --dry-run --json：计划与接口返回一致，且零副作用（不建目录、不改票状态）。
+func TestCLIDispatchDryRunJSONMatchesAPI(t *testing.T) {
+	bin := buildMuseyBinary(t)
+	ctx := context.Background()
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "musey.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	const remote = "https://example.com/museloop/cli-contract.git"
+	repoDir := t.TempDir()
+	gitRun(t, repoDir, "init", "-q")
+	gitRun(t, repoDir, "remote", "add", "origin", remote)
+	loc, err := repo.Load(ctx, []repo.Spec{{Path: repoDir}}, nil)
+	if err != nil {
+		t.Fatalf("加载仓库定位失败：%v", err)
+	}
+	if _, err := st.UpsertIssue(ctx, store.IssueInput{
+		Ticket: model.Ticket{ID: "1", Title: "演练票", State: "todo", RepoURL: remote, Labels: []string{}, Extra: map[string]any{}},
+		Source: "file", Status: "todo",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	wsRoot := filepath.Join(t.TempDir(), "ws")
+	rc := scheduler.RunOneConfig{
+		Store: st, Locator: loc, TasksDir: t.TempDir(), WorkspaceRoot: wsRoot,
+		Provider: workspace.CodexProvider{Name: "minimax", Model: "MiniMax-M2.7-highspeed"},
+		Holder:   "cli-contract:test",
+		NewDriver: func(string, int) harness.Driver {
+			return harnesstest.New()
+		},
+	}
+	eng := server.NewEngine("test")
+	eng.SetStore(st)
+	eng.SetDispatcher(func(ctx context.Context, id string, dryRun bool) (scheduler.DispatchReport, error) {
+		return scheduler.Dispatch(ctx, rc, scheduler.DispatchOptions{Mode: scheduler.DispatchManual, IssueID: id, DryRun: dryRun})
+	})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: eng.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	addr := ln.Addr().String()
+
+	env := append(os.Environ(), "HOME="+t.TempDir())
+	cwd := t.TempDir()
+	out, code := runMuseyProc(t, bin, cwd, env, "dispatch", "file:1", "--dry-run", "--addr", addr, "--json")
+	if code != 0 {
+		t.Fatalf("dispatch --dry-run --json 应退出 0，得到 %d：%s", code, out)
+	}
+	var rep struct {
+		Mode   string `json:"mode"`
+		DryRun bool   `json:"dry_run"`
+		Plan   struct {
+			IssueID       string `json:"issue_id"`
+			RepoPath      string `json:"repo_path"`
+			WorkspacePath string `json:"workspace_path"`
+			Model         string `json:"model"`
+		} `json:"plan"`
+		Result any `json:"result"`
+	}
+	if err := json.Unmarshal([]byte(out), &rep); err != nil {
+		t.Fatalf("dispatch --json 应是派工报告：%v\n%s", err, out)
+	}
+	if !rep.DryRun || rep.Mode != "manual" || rep.Plan.IssueID != "file:1" || rep.Plan.RepoPath != repoDir {
+		t.Fatalf("演练计划不对：%s", out)
+	}
+	if rep.Result != nil {
+		t.Errorf("演练不应有产出：%s", out)
+	}
+	if _, err := os.Stat(rep.Plan.WorkspacePath); !os.IsNotExist(err) {
+		t.Errorf("演练不应建工作区目录：%v", err)
+	}
+	// 接口同一份演练报告：结构一致（工作区路径按同一套规则算）。
+	apiBody := apiPostBody(t, "http://"+addr, "/api/v1/issues/file:1/dispatch", `{"dry_run":true}`)
+	var apiRep map[string]any
+	if err := json.Unmarshal(apiBody, &apiRep); err != nil {
+		t.Fatal(err)
+	}
+	var cliRep map[string]any
+	if err := json.Unmarshal([]byte(out), &cliRep); err != nil {
+		t.Fatal(err)
+	}
+	samePayload(t, []byte(out), apiBody)
+
+	iss, err := st.GetIssue(ctx, "file:1")
+	if err != nil || iss.Status != "todo" {
+		t.Fatalf("演练不应改票状态：%+v err=%v", iss, err)
+	}
+}
+
+// apiPostBody 发带体 POST，返回 200 的原始响应。
+func apiPostBody(t *testing.T, base, path, body string) []byte {
+	t.Helper()
+	resp, err := http.Post(base+path, "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("POST %s 失败：%v", path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST %s 状态码 = %d：%s", path, resp.StatusCode, raw)
+	}
+	return raw
 }
 
 func gitRun(t *testing.T, dir string, args ...string) {
