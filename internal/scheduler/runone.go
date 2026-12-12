@@ -18,7 +18,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/musey168/museloop/internal/config"
 	"github.com/musey168/museloop/internal/harness"
+	"github.com/musey168/museloop/internal/harness/codex"
 	"github.com/musey168/museloop/internal/pricing"
 	"github.com/musey168/museloop/internal/repo"
 	"github.com/musey168/museloop/internal/store"
@@ -84,8 +86,12 @@ type RunOneConfig struct {
 	NewDriver func(codexHome string, attempt int) harness.Driver
 	// GateCommands 是项目级门禁命令默认值；票级 checks/gate 覆盖它（#77）。
 	GateCommands []string
-	// GateRetryLimit 是门禁失败后续跑重试次数上限；<=0 用默认值。
+	// GateRetryLimit 是门禁失败后续跑重试次数上限：负数（未配置）取默认 2，0 表示不回灌、一次判定即止。
 	GateRetryLimit int
+	// GateRole 是取门禁清单的角色名（配置 gate.role）；票面 role 优先。空表示不取角色门禁（#114）。
+	GateRole string
+	// Roles 是角色两层目录（配置 roles）：读角色 gates 清单用（#114）。
+	Roles config.RolesConfig
 	// Filter 是调度筛选规则（#85）：生效/终态状态与 query_filter。
 	Filter FilterConfig
 	// Pricing 是价格表；配置后回合结束按实际用量落账（真账本），否则不记录成本。
@@ -182,68 +188,26 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	if err != nil {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：建运行记录失败：%w", issueID, err)
 	}
-	// usdBudget 决定缺价时的安全策略：受任何 USD 预算约束→显式失败/阻断，否则→记事件后继续。
-	// 只认美元口径；纯 token 预算不依赖价格表（缺价时 token 仍落账，token 刹车照常有效）。
-	usdBudget := false
-	if cfg.Brake != nil {
-		has, berr := cfg.Brake.HasUSDBudget(ctx, d)
-		if berr != nil {
-			// 判定不出预算时按「已配置」处理：宁可阻断，也不让缺价把花费漏成 0。
-			log.Printf("工单 %s 判定 USD 预算失败（按已配置处理，缺价即阻断）：%v", d.ID, berr)
-			has = true
-		}
-		usdBudget = has
-	}
-	// recordTurn 是所有回合出口（completed/failed/cancelled）唯一的记账入口：先无条件把本回合
-	// token 用量落账（取消/失败也记），缺价时不吞成 0：
-	//   - 有 USD 预算→返回错误让回合显式失败，原因可见（价格表缺 <model>，无法核算成本）；
-	//   - 无 USD 预算→记 price_missing 事件后放行（token 已落账，token 刹车仍有效）。
-	// 拿不到 usage 时按 0 记一笔并留 usage_missing 事件，保证不漏账。
+	usdBudget := cfg.usdBudgetFor(ctx, d)
 	recordTurn := func(turn harness.TurnResult, gotUsage bool) error {
-		if cfg.Pricing == nil && cfg.Brake == nil {
-			return nil // 既没价格表也没刹车：不做成本记账（保持既有部署行为）
-		}
-		actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		u := turn.Usage
-		if !gotUsage {
-			u = harness.Usage{}
-		}
-		_, recErr := RecordTurnCost(actx, cfg.Store, cfg.Pricing, d.ID, runID, cfg.Provider.Model, u)
-		if !gotUsage {
-			appendCostEvent(actx, cfg.Store, runID, d.ID, store.RunEventUsageMissing,
-				fmt.Sprintf("回合未返回 token 用量，按 0 记账（模型 %s）", cfg.Provider.Model))
-		}
-		if recErr == nil {
-			return nil
-		}
-		var pme *PriceMissingError
-		if errors.As(recErr, &pme) {
-			appendCostEvent(actx, cfg.Store, runID, d.ID, store.RunEventPriceMissing, pme.Error())
-			if usdBudget {
-				return pme
-			}
-			log.Printf("工单 %s 回合缺价（无 USD 预算，token 已落账，继续）：%v", d.ID, pme)
-			return nil
-		}
-		log.Printf("工单 %s 回合成本落账失败（成本刹车将看不到本次花费）：%v", d.ID, recErr)
-		return nil
+		return cfg.recordTurnCost(ctx, d, runID, usdBudget, turn, gotUsage)
 	}
 	var workspacePath string
+	// firstTurnFinalized 表示首回合运行行已被明确收敛（成功后立即置位），避免后续门禁/交接失败把它误标失败：
+	// 每个回合一行 runs，首回合的成败只由首回合本身决定。
+	firstTurnFinalized := false
 	finishRun := func(status string) {
-		fctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
 		reason := ""
 		if status != store.RunOK && err != nil {
 			reason = err.Error()
 		}
-		if ferr := cfg.Store.FinishRun(fctx, runID, store.RunFinish{
-			Status: status, ExitReason: reason, Model: cfg.Provider.Model, Workspace: workspacePath,
-		}); ferr != nil {
-			log.Printf("工单 %s 运行 %s 收尾落库失败：%v", issueID, runID, ferr)
-		}
+		cfg.finishTurn(runID, workspacePath, status, reason)
+		firstTurnFinalized = true
 	}
 	defer func() {
+		if firstTurnFinalized {
+			return
+		}
 		switch {
 		case err == nil:
 			finishRun(store.RunOK)
@@ -273,6 +237,8 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("建工作区失败：%w", err))
 	}
 	workspacePath = ws.Path
+	// baseRef 是这张票的 diff 基点（分支与源 checkout 的合并基）：自审只看这张票改了什么（#114）。
+	baseRef := dispatchBaseRef(ctx, located.Checkout.Path, ws.Branch)
 	codexHome, err := workspace.CreateCodexHome(ws.Path, cfg.Provider)
 	if err != nil {
 		return dispatchOutcome{}, cfg.preTurnFailure(ctx, runID, d, fmt.Errorf("工单 %s：%w", issueID, err))
@@ -324,6 +290,9 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 	if turn.ExitReason != harness.ExitCompleted {
 		return dispatchOutcome{}, fmt.Errorf("工单 %s：回合未正常完成（%s），不推进到待确认", issueID, turn.ExitReason)
 	}
+	// 首回合自身已正常完成：立即把它的运行行收敛为 ok。后续门禁/交接失败属于这张票的流程结果，
+	// 不应把已完成的首回合改判失败（每回合一行 runs，#110）。
+	finishRun(store.RunOK)
 	if err := workspace.AfterRun(ctx, params); err != nil {
 		return dispatchOutcome{}, err
 	}
@@ -333,57 +302,20 @@ func dispatchClaimed(ctx context.Context, cfg RunOneConfig, issueID string) (out
 		return dispatchOutcome{}, err
 	}
 
-	// 命令门禁（#77）：真实退出码判定是否放行；失败喂回续跑重试，超限标失败。
-	commands, err := resolveGateCommands(d, cfg.GateCommands)
-	if err != nil {
-		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "门禁配置有误："+err.Error())
+	// 四层验证（#111 自审 → #113 评审占位 → #114 命令门禁 → #120 人工占位）：
+	// 门禁看真实退出码，硬失败把原文喂回原线程续跑重试（#110），超限标失败；门禁不过绝不进待确认。
+	afterTurn := func(c context.Context) error { return workspace.AfterRun(c, params) }
+	flow, verr := cfg.runVerifyFlow(ctx, drv, d, ws.Path, baseRef, runID, thread, afterTurn)
+	if verr != nil {
+		if errors.Is(verr, codex.ErrContextLost) {
+			// 上下文丢失：本回合 run 已落 failed/resume_lost、会话已标 lost、留了 context_lost 记录；
+			// 绝不新开线程，也不把票推进 done/失败——保持可处理，交由租约过期回收或人工处理。
+			return dispatchOutcome{}, fmt.Errorf("工单 %s：验证续跑时上下文丢失，已按失败记账、不新开线程：%w", d.ID, verr)
+		}
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "验证链执行出错："+verr.Error())
 	}
-	limit := cfg.GateRetryLimit
-	if limit <= 0 {
-		limit = defaultGateRetryLimit
-	}
-	for attempt := 0; len(commands) > 0; attempt++ {
-		outcome, gerr := runGates(ctx, cfg.Store, runID, d.ID, ws.Path, commands)
-		if gerr != nil {
-			return dispatchOutcome{}, fmt.Errorf("工单 %s：跑门禁失败：%w", issueID, gerr)
-		}
-		if outcome.Passed {
-			break
-		}
-		if attempt >= limit {
-			reason := fmt.Sprintf("门禁失败，已重试 %d 次仍未通过（%s，退出码 %d）：%s",
-				attempt, outcome.FailCommand, outcome.FailExit, clip(outcome.FailOutput, 2000))
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, reason)
-		}
-		retryThread, rerr := drv.Resume(ctx, thread.ID)
-		if rerr != nil {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, "门禁失败后无法续跑（上下文丢失）："+rerr.Error())
-		}
-		retryTurn, rerr := drv.RunTurn(ctx, retryThread, harness.RunTurnParams{
-			Prompt:  buildGateRetryPrompt(outcome),
-			OnEvent: sink.onEvent,
-		})
-		sink.flush()
-		rGotUsage := retryTurn.Usage.InputTokens > 0 || retryTurn.Usage.OutputTokens > 0
-		rAccErr := recordTurn(retryTurn, rGotUsage)
-		if rerr != nil {
-			reason := "门禁失败后续跑回合出错：" + rerr.Error()
-			if rAccErr != nil {
-				reason += "；另：" + rAccErr.Error()
-			}
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, reason)
-		}
-		if rAccErr != nil {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, rAccErr.Error())
-		}
-		if retryTurn.ExitReason != harness.ExitCompleted {
-			return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID,
-				fmt.Sprintf("门禁失败后续跑回合未正常完成（%s）", retryTurn.ExitReason))
-		}
-		// shortcut: 续跑回合后不重读交接，依赖 agent 只在同分支上改代码、不动交接与分支；要支持换分支再补校验。
-		if err := workspace.AfterRun(ctx, params); err != nil {
-			return dispatchOutcome{}, err
-		}
+	if !flow.GateOK {
+		return dispatchOutcome{}, failIssue(ctx, cfg.Store, cfg.Writers, cfg.RepoWriters, d.ID, flow.GateError)
 	}
 	return dispatchOutcome{Workspace: ws, ThreadID: thread.ID}, nil
 }

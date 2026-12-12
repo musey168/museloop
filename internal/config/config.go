@@ -34,7 +34,7 @@ const (
 var topLevelKeys = []string{"workspace", "max_concurrent_agents", "max_concurrent_agents_per_host",
 	"max_concurrent_agents_by_state", "harness", "codex", "repos", "projects", "hooks",
 	"dispatch", "resources", "name", "description", "default_repo", "workflow", "budget",
-	"global_budget", "max_concurrent", "workspace_root", "gitlab"}
+	"global_budget", "max_concurrent", "workspace_root", "gitlab", "gate"}
 
 // DispatchConfig 是调度筛选规则（docs/功能规格.md F07）：生效状态 / 终态状态 / 查询表达式 /
 // 声明式派工规则。生效与终态的差集即可派工的状态；query_filter 在此之上继续收窄候选；
@@ -106,6 +106,25 @@ type HooksConfig struct {
 	TimeoutMS    int    // 单个钩子超时（毫秒）
 }
 
+// RolesConfig 是角色两层查找的目录（ADR 0010）：仓库层 <仓库>/roles、个人层 ~/.museloop/roles。
+// 同名角色个人层覆盖仓库层；文件不是 YAML 配置项，加载与校验在 internal/role 完成。
+type RolesConfig struct {
+	RepoDir     string // 仓库层角色目录
+	PersonalDir string // 个人层角色目录
+}
+
+// GateConfig 是第三层命令门禁的判定依据（docs/功能规格.md F17）：项目级命令清单 +
+// 取哪个角色的门禁清单 + 失败回灌重试上限。改这里即改判定依据，不用改代码。
+// 票级 checks/gate 仍覆盖项目级清单（#77）。
+type GateConfig struct {
+	Commands   []string // 项目级门禁命令；空表示只按角色与票级配置判定
+	Role       string   // 取该角色 roles/<名>.yaml 的 gates 清单；空表示不取角色门禁
+	RetryLimit int      // 门禁失败后续跑重试次数上限：-1 表示未配置（调用方取默认），0 表示不回灌
+}
+
+// GateRetryUnset 是 gate.retry_limit 未配置时的取值：与「明确配 0＝不回灌」区分开。
+const GateRetryUnset = -1
+
 // BudgetConfig 是预算（日/周/月 token 与成本上限、警告百分比）。
 // 项目级预算与全局预算共用这一结构：0 表示该维度不限；WarnPercent<=0 表示不告警。
 // 成本/运行表（#89/#91）未就绪前只做配置加载与校验。
@@ -130,6 +149,8 @@ type Config struct {
 	Codex                      CodexConfig
 	GitLab                     GitLabConfig
 	Hooks                      HooksConfig
+	Roles                      RolesConfig
+	Gate                       GateConfig
 	Dispatch                   DispatchConfig
 	Repos                      []repo.Spec
 	Projects                   map[string]string
@@ -153,6 +174,8 @@ type ProjectConfig struct {
 	DefaultRepo         string
 	Workflow            string
 	Budget              BudgetConfig
+	Gate                GateConfig
+	Roles               RolesConfig
 	MaxConcurrent       int
 	MaxConcurrentAgents int
 	WorkspaceRoot       string
@@ -195,11 +218,17 @@ func Load(userPath, repoPath string) (*Config, error) {
 		Codex:                      CodexConfig{Path: defaultCodexPath},
 		GitLab:                     GitLabConfig{URL: "https://gitlab.com", TokenEnv: "GITLAB_TOKEN"},
 		Hooks:                      HooksConfig{TimeoutMS: DefaultHookTimeoutMS},
+		Gate:                       GateConfig{RetryLimit: GateRetryUnset},
 		Dispatch: DispatchConfig{
 			ActiveStates:   []string{"todo"},
 			TerminalStates: []string{"done", "failed", "closed"},
 		},
 		Projects: map[string]string{},
+	}
+	// 角色两层目录（ADR 0010）：个人层与用户层配置同级，仓库层与仓库层配置同级。
+	cfg.Roles.PersonalDir = filepath.Join(filepath.Dir(userPath), "roles")
+	if repoPath != "" {
+		cfg.Roles.RepoDir = filepath.Join(filepath.Dir(repoPath), "roles")
 	}
 	if err := applyFile(cfg, userPath); err != nil {
 		return nil, err
@@ -393,6 +422,17 @@ func applyMap(cfg *Config, raw map[string]any) error {
 					return &ConfigError{Key: "hooks." + k, Expect: "无法识别的键；hooks 下支持：after_create、before_run、after_run、before_remove、timeout_ms"}
 				}
 			}
+		case "gate":
+			g, err := parseGate(val)
+			if err != nil {
+				return err
+			}
+			// 本层没写 retry_limit 时沿用上一层的值（与 budget 等段的逐键覆盖一致），
+			// 免得项目层只写 commands 就把用户层的重试上限抹成默认。
+			if g.RetryLimit == GateRetryUnset {
+				g.RetryLimit = cfg.Gate.RetryLimit
+			}
+			cfg.Gate = g
 		case "dispatch":
 			m, err := asMap(key, val)
 			if err != nil {
@@ -524,6 +564,44 @@ func applyMap(cfg *Config, raw map[string]any) error {
 		}
 	}
 	return nil
+}
+
+// parseGate 解析 gate 段：命令清单、角色名、重试上限。未知键与坏值点名到具体键（ADR 0007）。
+func parseGate(val any) (GateConfig, error) {
+	m, err := asMap("gate", val)
+	if err != nil {
+		return GateConfig{}, err
+	}
+	var g GateConfig
+	g.RetryLimit = GateRetryUnset
+	for k, v := range m {
+		switch k {
+		case "commands":
+			cmds, err := asStringList("gate.commands", v)
+			if err != nil {
+				return GateConfig{}, err
+			}
+			g.Commands = cmds
+		case "role":
+			s, ok := v.(string)
+			if !ok {
+				return GateConfig{}, &ConfigError{Key: "gate.role", Expect: "字符串形式的角色名（roles/<名>.yaml）"}
+			}
+			g.Role = strings.TrimSpace(s)
+		case "retry_limit":
+			n, ok := v.(int)
+			if !ok {
+				return GateConfig{}, &ConfigError{Key: "gate.retry_limit", Expect: "整数，例如 2（0 表示不回灌，一次判定即止）"}
+			}
+			if n < 0 {
+				return GateConfig{}, &ConfigError{Key: "gate.retry_limit", Expect: "不小于 0 的整数（0 表示不回灌；不写这个键才用默认值）"}
+			}
+			g.RetryLimit = n
+		default:
+			return GateConfig{}, &ConfigError{Key: "gate." + k, Expect: "无法识别的键；gate 下支持：commands、role、retry_limit"}
+		}
+	}
+	return g, nil
 }
 
 // parseBudgetInto 解析一份预算映射（项目级 budget 或全局 global_budget 共用）。
@@ -932,11 +1010,21 @@ func loadOneProject(base *Config, id, path string) (ProjectConfig, error) {
 		DefaultRepo:         eff.DefaultRepo,
 		Workflow:            eff.Workflow,
 		Budget:              eff.Budget,
+		Gate:                eff.Gate,
+		Roles:               rolesDirsFor(eff, resolveProjectFile(path)),
 		MaxConcurrent:       eff.ProjectMaxConcurrent,
 		MaxConcurrentAgents: eff.MaxConcurrentAgents,
 		WorkspaceRoot:       wsRoot,
 		Repos:               eff.Repos,
 	}, nil
+}
+
+// rolesDirsFor 按「配置文件在哪，roles 就在它同级」推角色两层目录（ADR 0010）：
+// 项目层取该项目仓库的 roles，个人层始终取用户层的 roles。
+func rolesDirsFor(cfg *Config, projectFile string) RolesConfig {
+	dirs := cfg.Roles
+	dirs.RepoDir = filepath.Join(filepath.Dir(projectFile), "roles")
+	return dirs
 }
 
 // resolveProjectFile 把项目配置路径归一成具体文件：传目录则指向其中的 museloop.yaml。
@@ -951,6 +1039,7 @@ func resolveProjectFile(path string) string {
 func cloneConfig(c *Config) *Config {
 	out := *c
 	out.Repos = append([]repo.Spec(nil), c.Repos...)
+	out.Gate.Commands = append([]string(nil), c.Gate.Commands...)
 	out.Dispatch.ActiveStates = append([]string(nil), c.Dispatch.ActiveStates...)
 	out.Dispatch.TerminalStates = append([]string(nil), c.Dispatch.TerminalStates...)
 	out.Dispatch.Rules = cloneDispatchRules(c.Dispatch.Rules)

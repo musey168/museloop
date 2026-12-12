@@ -46,6 +46,15 @@ var migration011SQL string
 //go:embed sql/012_writeback_outbox.sql
 var migration012SQL string
 
+//go:embed sql/013_runs_turn_seq.sql
+var migration013SQL string
+
+//go:embed sql/014_reactions.sql
+var migration014SQL string
+
+//go:embed sql/015_inbox.sql
+var migration015SQL string
+
 // migrations 必须按 version 严格升序。
 var migrations = []migration{
 	{version: 1, description: "初始建表：settings 键值表", sql: migration001SQL},
@@ -60,4 +69,7 @@ var migrations = []migration{
 	{version: 10, description: "成本账本表 costs（#89）", sql: migration010SQL},
 	{version: 11, description: "产物快照索引 artifacts（#77）", sql: migration011SQL},
 	{version: 12, description: "写回 outbox（#81 P2 崩溃补偿）", sql: migration012SQL},
+	{version: 13, description: "运行历史回合序号 runs.turn_seq（#110）", sql: migration013SQL},
+	{version: 14, description: "反应状态机 reactions（#123）", sql: migration014SQL},
+	{version: 15, description: "待确认收件箱 inbox（#119）", sql: migration015SQL},
 }

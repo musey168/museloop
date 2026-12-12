@@ -83,6 +83,17 @@ const repoSkeleton = `# museloop 仓库层配置：这个项目怎么跑
 # 人工门：需要人介入的节点
 # gates: []
 
+# 第三层命令门禁（#114）：判定依据全在这里，改这段即改判定，不用改代码。
+# commands 是项目级默认清单，票面 checks/gate 覆盖它；role 取该角色 roles/<名>.yaml 的 gates 追加；
+# retry_limit 是门禁失败后把原文回灌给 agent、在原线程续跑重试的次数上限：
+# 不写这个键用默认 2，写 0 表示不回灌（一次判定即止）。
+# gate:
+#   commands:
+#     - go build ./...
+#     - go test ./...
+#   role: developer
+#   retry_limit: 2
+
 # —— 项目层字段（单仓库项目就写在本文件；多仓库项目写用户层项目文件）——
 # name: 项目显示名（可改，不影响工单/成本里的项目标识）
 # description: 一句话说明

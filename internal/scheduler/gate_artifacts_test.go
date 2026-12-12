@@ -3,23 +3,21 @@
 package scheduler
 
 import (
-	"context"
 	"strings"
 	"testing"
 )
 
 // TestGatePassArtifactRecorded：门禁通过时 stdout 作为产物快照落库，退出码 0。
+// #114 起自审证据（kind=self_review）也在同一张票下，这里只核对门禁快照。
+// 重试上限传 -1（未配置）＝沿用默认，与 #77 原语义一致。
 func TestGatePassArtifactRecorded(t *testing.T) {
-	st, _, run := gateSetup(t, "checks:\n  - \"echo stdout-ok\"\n", 0, func(ws string, _ int) error {
+	st, _, run := gateSetup(t, "checks:\n  - \"echo stdout-ok\"\n", -1, func(ws string, _ int) error {
 		return writeGateHandoff(t, ws, gateRemote)
 	})
 	if _, err := run(); err != nil {
 		t.Fatalf("门禁通过应成功，得到：%v", err)
 	}
-	arts, err := st.ListArtifacts(context.Background(), "file:77")
-	if err != nil {
-		t.Fatalf("查产物快照失败：%v", err)
-	}
+	arts := gateArtifactsOfKind(t, st, "file:77", "gate")
 	if len(arts) != 1 {
 		t.Fatalf("应落 1 条成功快照，得到 %d：%+v", len(arts), arts)
 	}
@@ -35,16 +33,13 @@ func TestGatePassArtifactRecorded(t *testing.T) {
 
 // TestGateFailArtifactRecorded：门禁失败时 stderr 与退出码作为产物快照落库。
 func TestGateFailArtifactRecorded(t *testing.T) {
-	st, _, run := gateSetup(t, "checks:\n  - \"echo err-line >&2; exit 5\"\n", 0, func(ws string, _ int) error {
+	st, _, run := gateSetup(t, "checks:\n  - \"echo err-line >&2; exit 5\"\n", -1, func(ws string, _ int) error {
 		return writeGateHandoff(t, ws, gateRemote)
 	})
 	if _, err := run(); err == nil || !strings.Contains(err.Error(), "门禁失败") {
 		t.Fatalf("门禁应失败，得到：%v", err)
 	}
-	arts, err := st.ListArtifacts(context.Background(), "file:77")
-	if err != nil {
-		t.Fatalf("查产物快照失败：%v", err)
-	}
+	arts := gateArtifactsOfKind(t, st, "file:77", "gate")
 	if len(arts) == 0 {
 		t.Fatal("失败门禁也应落产物快照")
 	}

@@ -51,6 +51,19 @@ func TestWorkspaceCleanUnavailableWhenNotWired(t *testing.T) {
 	}
 }
 
+// 空工作区列表必须是 []，不是 null：脚本可直接遍历（#126）。
+func TestWorkspaceListEmptyIsArray(t *testing.T) {
+	ts, _ := newIssueServer(t)
+	status, body := getJSON(t, ts.URL+"/api/v1/workspaces")
+	if status != http.StatusOK {
+		t.Fatalf("工作区列表状态码 = %d，期望 200", status)
+	}
+	items, ok := body["workspaces"].([]any)
+	if !ok || len(items) != 0 {
+		t.Fatalf("空工作区应返回 []：%#v", body["workspaces"])
+	}
+}
+
 func TestWorkspaceCleanCallsInjectedCleaner(t *testing.T) {
 	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "musey.db"))
 	if err != nil {

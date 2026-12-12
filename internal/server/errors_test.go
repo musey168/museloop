@@ -20,7 +20,9 @@ func TestWriteErrorCategoryMapsStatusAndBody(t *testing.T) {
 		{"不存在", CatNotFound, http.StatusNotFound},
 		{"状态冲突", CatConflict, http.StatusConflict},
 		{"校验错", CatUnprocessable, http.StatusUnprocessableEntity},
+		{"触发刹车", CatTooManyRequests, http.StatusTooManyRequests},
 		{"引擎不可用", CatUnavailable, http.StatusServiceUnavailable},
+		{"内部错", CatInternal, http.StatusInternalServerError},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
