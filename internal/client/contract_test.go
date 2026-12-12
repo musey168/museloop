@@ -6,8 +6,10 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"github.com/musey168/museloop/internal/model"
@@ -202,5 +204,115 @@ func TestClientRunDetailMatchesEndpoint(t *testing.T) {
 	}
 	for i := range runs {
 		sameJSON(t, envelope.Runs[i], runs[i])
+	}
+}
+
+// 工作区列表与清理报告：客户端结构不得吃掉 roots / reason 等字段。
+func TestClientWorkspaceMatchesEndpoint(t *testing.T) {
+	c, st, base := newContractEngine(t)
+	ctx := context.Background()
+	seedContractIssue(t, st, "1", "工作区票", "done")
+	if err := st.SaveWorkspace(ctx, store.Workspace{
+		IssueID: "1", Path: "/ws/1", RepoPath: "/repo", Branch: "feat-1", State: "active",
+		CreatedAt: "2026-12-12T00:00:00Z", LastUsedAt: "2026-12-12T00:00:00Z",
+	}); err != nil {
+		t.Fatalf("登记工作区失败：%v", err)
+	}
+
+	ws, err := c.ListWorkspaces(ctx)
+	if err != nil {
+		t.Fatalf("ListWorkspaces 失败：%v", err)
+	}
+	var envelope struct {
+		Workspaces []json.RawMessage `json:"workspaces"`
+	}
+	if err := json.Unmarshal(rawGet(t, base, "/api/v1/workspaces"), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if len(ws) != len(envelope.Workspaces) {
+		t.Fatalf("工作区条数不一致：接口 %d，客户端 %d", len(envelope.Workspaces), len(ws))
+	}
+	for i := range ws {
+		sameJSON(t, envelope.Workspaces[i], ws[i])
+	}
+}
+
+// 角色列表：客户端结构与接口一致（含来源层、文件路径与内容五项）。
+func TestClientRolesMatchEndpoint(t *testing.T) {
+	ctx := context.Background()
+	repoDir, personalDir := t.TempDir(), t.TempDir()
+	writeContractRole(t, filepath.Join(repoDir, "developer.yaml"), "prompt: 仓库层开发者\nrules:\n  - 先写测试\n")
+	writeContractRole(t, filepath.Join(personalDir, "developer.yaml"), "prompt: 个人层开发者\n")
+
+	eng := server.NewEngine("contract")
+	eng.SetRoleDirs(repoDir, personalDir)
+	ts := httptest.NewServer(eng.Handler())
+	defer ts.Close()
+	c := New(addrOf(ts))
+
+	roles, err := c.ListRoles(ctx)
+	if err != nil {
+		t.Fatalf("ListRoles 失败：%v", err)
+	}
+	var envelope struct {
+		Roles []json.RawMessage `json:"roles"`
+	}
+	if err := json.Unmarshal(rawGet(t, ts.URL, "/api/v1/roles"), &envelope); err != nil {
+		t.Fatal(err)
+	}
+	if len(roles) != len(envelope.Roles) {
+		t.Fatalf("角色条数不一致：接口 %d，客户端 %d", len(envelope.Roles), len(roles))
+	}
+	for i := range roles {
+		sameJSON(t, envelope.Roles[i], roles[i])
+	}
+}
+
+func writeContractRole(t *testing.T, path, body string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// 运行事件增量：since 参数真的生效，客户端结构与接口一致。
+func TestClientRunEventsMatchEndpoint(t *testing.T) {
+	c, st, base := newContractEngine(t)
+	ctx := context.Background()
+	runID, err := st.StartRun(ctx, store.Run{IssueID: "file:1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, msg := range []string{"一", "二", "三"} {
+		if err := st.AppendRunEventForRun(ctx, runID, "file:1", store.RunEventText, msg, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := c.GetRunEvents(ctx, runID, 0)
+	if err != nil {
+		t.Fatalf("GetRunEvents 失败：%v", err)
+	}
+	if len(all) != 3 {
+		t.Fatalf("应有 3 条事件，得到 %d", len(all))
+	}
+	tail, err := c.GetRunEvents(ctx, runID, all[0].ID)
+	if err != nil {
+		t.Fatalf("增量拉取失败：%v", err)
+	}
+	if len(tail) != 2 {
+		t.Fatalf("since 之后应有 2 条，得到 %d", len(tail))
+	}
+	var envelope struct {
+		Events []json.RawMessage `json:"events"`
+	}
+	raw := rawGet(t, base, "/api/v1/runs/"+runID+"/events?since="+strconv.FormatInt(all[0].ID, 10))
+	if err := json.Unmarshal(raw, &envelope); err != nil {
+		t.Fatal(err)
+	}
+	for i := range tail {
+		sameJSON(t, envelope.Events[i], tail[i])
 	}
 }
