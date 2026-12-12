@@ -106,6 +106,13 @@ type HooksConfig struct {
 	TimeoutMS    int    // 单个钩子超时（毫秒）
 }
 
+// RolesConfig 是角色两层查找的目录（ADR 0010）：仓库层 <仓库>/roles、个人层 ~/.museloop/roles。
+// 同名角色个人层覆盖仓库层；文件不是 YAML 配置项，加载与校验在 internal/role 完成。
+type RolesConfig struct {
+	RepoDir     string // 仓库层角色目录
+	PersonalDir string // 个人层角色目录
+}
+
 // BudgetConfig 是预算（日/周/月 token 与成本上限、警告百分比）。
 // 项目级预算与全局预算共用这一结构：0 表示该维度不限；WarnPercent<=0 表示不告警。
 // 成本/运行表（#89/#91）未就绪前只做配置加载与校验。
@@ -130,6 +137,7 @@ type Config struct {
 	Codex                      CodexConfig
 	GitLab                     GitLabConfig
 	Hooks                      HooksConfig
+	Roles                      RolesConfig
 	Dispatch                   DispatchConfig
 	Repos                      []repo.Spec
 	Projects                   map[string]string
@@ -200,6 +208,11 @@ func Load(userPath, repoPath string) (*Config, error) {
 			TerminalStates: []string{"done", "failed", "closed"},
 		},
 		Projects: map[string]string{},
+	}
+	// 角色两层目录（ADR 0010）：个人层与用户层配置同级，仓库层与仓库层配置同级。
+	cfg.Roles.PersonalDir = filepath.Join(filepath.Dir(userPath), "roles")
+	if repoPath != "" {
+		cfg.Roles.RepoDir = filepath.Join(filepath.Dir(repoPath), "roles")
 	}
 	if err := applyFile(cfg, userPath); err != nil {
 		return nil, err
