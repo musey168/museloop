@@ -362,6 +362,15 @@ func (l *Loop) advanceHandoffs(ctx context.Context) (int, error) {
 			if _, err := os.Stat(filepath.Join(wsPath, ".museloop", "handoff.json")); err != nil {
 				continue // 还没产出交接，下一跳再看
 			}
+			// 门禁闸（#114 验收④）：读到交接不等于验过。没有对应当前产出的门禁放行记录，
+			// 就先补跑一次门禁；不过则挡住，绝不把票推进待确认。
+			if ok, why, gerr := l.ensureGateBeforeWaiting(ctx, iss, wsPath); gerr != nil {
+				log.Printf("工单 %s 补跑门禁出错（本跳不推进待确认）：%v", iss.ID, gerr)
+				continue
+			} else if !ok {
+				log.Printf("工单 %s 门禁未通过，不推进待确认：%s", iss.ID, why)
+				continue
+			}
 			h, err := advanceHandoff(ctx, l.cfg.Store, l.cfg.Writers, l.cfg.RepoWriters, iss.ID, wsPath)
 			if err != nil {
 				log.Printf("读交接推进 %s 失败：%v", iss.ID, err)

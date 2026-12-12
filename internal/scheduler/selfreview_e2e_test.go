@@ -7,7 +7,8 @@
 //	  引擎记录的结论与 agent 自己写的判定文件一致。② 证据里是本次 diff 与命令输出原文（非摘要）。
 //	  ④ 判定者/结论/耗时在运行历史（run_events）里能查到。
 //	TestSelfReviewSoftFailContinuesE2E —— 构造一个明显有问题的提交（answer.txt=3，任务要求 5）+ 真实
-//	  失败命令输出，真 agent 自审判不通过；断言 ③ 票仍继续跑完后续验证层（4 层结果），状态不因此变成 failed。
+//	  失败命令输出，真 agent 自审判不通过；断言 ③ 自审软失败不阻断（仍跑到第三层命令门禁），
+//	  而第三层门禁硬失败即阻断人工层（#114 接线后只剩 3 条结果），且跑链本身不把票置为 failed。
 //
 // 运行：go test -tags e2e ./internal/scheduler/ -run 'TestSelfReview' -v -timeout 30m
 // 真实 MiniMax：凭据取 .secrets/minimax.env（缺 key 显式 skip）。
@@ -251,9 +252,13 @@ func TestSelfReviewSoftFailContinuesE2E(t *testing.T) {
 	if srRes.Judge != thread.ID {
 		t.Fatalf("判定者应与干活线程一致 %q，得到 %q", thread.ID, srRes.Judge)
 	}
-	// ③ 票仍继续进入后面的验证层：四层全跑（自审 + 评审 + 门禁 + 人工占位），未被自审失败拦下。
-	if len(results) != 4 {
-		t.Fatalf("自审不通过应继续跑完后三层（共 4 条结果），得到 %d", len(results))
+	// ③ 自审软失败不阻断：继续跑到第三层命令门禁；门禁硬失败后人工层不再执行（#114）。
+	if len(results) != 3 {
+		t.Fatalf("自审不通过应继续跑到门禁层并被门禁硬失败阻断（共 3 条结果），得到 %d", len(results))
+	}
+	if results[2].Layer != verify.LayerGate || results[2].Verdict != verify.VerdictFail || !results[2].Blocking {
+		t.Fatalf("第三条应是门禁硬失败且阻断，得到 layer=%s verdict=%s blocking=%v",
+			results[2].Layer, results[2].Verdict, results[2].Blocking)
 	}
 	// ③ 状态不因此变成 failed。
 	gi, err := st.GetIssue(ctx, d.ID)
@@ -261,7 +266,8 @@ func TestSelfReviewSoftFailContinuesE2E(t *testing.T) {
 		t.Fatalf("查工单失败：%v", err)
 	}
 	if gi.Status == "failed" {
-		t.Fatalf("自审不通过不应把票置为 failed，实际 %q", gi.Status)
+		t.Fatalf("跑验证链本身不应把票置为 failed（标失败由派工主流程负责），实际 %q", gi.Status)
 	}
-	t.Logf("验收③：自审判不通过（verdict=%s），票仍继续跑完 4 层，工单状态=%q（未 failed）", srRes.Verdict, gi.Status)
+	t.Logf("验收③：自审判不通过（verdict=%s）仍继续跑到门禁；门禁硬失败阻断人工层，结果数=%d，工单状态=%q（未 failed）",
+		srRes.Verdict, len(results), gi.Status)
 }
