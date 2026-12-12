@@ -265,10 +265,12 @@ func planDispatch(cfg RunOneConfig, mode DispatchMode, d store.IssueDetail) (Dis
 	}
 	name := workspace.WorkspaceKey(firstNonEmpty(d.Identifier, d.ID))
 	wsPath := filepath.Join(cfg.WorkspaceRoot, name)
-	gates, err := resolveGateCommands(d, cfg.GateCommands)
+	// 演练计划展示的门禁清单与真跑判定用同一份解析（票级覆盖项目级 + 角色 gates，#114）。
+	required, optional, err := cfg.gateCommandLists(d)
 	if err != nil {
 		return DispatchPlan{}, fmt.Errorf("工单 %s 门禁配置有误：%w", d.ID, err)
 	}
+	gates := append(append([]string(nil), required...), optional...)
 	return DispatchPlan{
 		Mode:          string(mode),
 		IssueID:       d.ID,

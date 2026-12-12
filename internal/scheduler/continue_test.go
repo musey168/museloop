@@ -20,12 +20,13 @@ import (
 	"github.com/musey168/museloop/internal/workspace"
 )
 
-// TestGateRetryRecordsTurnSeqPerTurn：门禁失败→续跑重试时，每个回合独立一行 runs，turn_seq 依次 1、2，
-// 且两回合线程 ID 相同（续跑在原线程、没有新开线程）。
+// TestGateRetryRecordsTurnSeqPerTurn：门禁失败→续跑重试时，每个回合独立一行 runs，turn_seq 依次递增，
+// 且各回合线程 ID 相同（续跑在原线程、没有新开线程）。
+// #114 起第 1 回合干活、第 2 回合自审、第 3 回合是门禁回灌续跑。
 func TestGateRetryRecordsTurnSeqPerTurn(t *testing.T) {
 	ctx := context.Background()
 	st, turn, run := gateSetup(t, "checks:\n  - \"test -f FIXED\"\n", 2, func(ws string, n int) error {
-		if n >= 2 {
+		if n >= 3 {
 			if err := os.WriteFile(filepath.Join(ws, "FIXED"), []byte("ok\n"), 0o644); err != nil {
 				return err
 			}
@@ -36,33 +37,33 @@ func TestGateRetryRecordsTurnSeqPerTurn(t *testing.T) {
 	if _, err := run(); err != nil {
 		t.Fatalf("重试修好后应通过，得到错误：%v", err)
 	}
-	if *turn != 2 {
-		t.Fatalf("应共跑 2 个回合，实际 %d", *turn)
+	if *turn != 3 {
+		t.Fatalf("应共跑 3 个回合（干活 + 自审 + 门禁回灌），实际 %d", *turn)
 	}
 
 	runs, err := st.ListRuns(ctx, store.RunFilter{IssueID: "file:77"})
 	if err != nil {
 		t.Fatalf("列运行失败：%v", err)
 	}
-	if len(runs) != 2 {
-		t.Fatalf("两个回合应各留一行 runs，得到 %d 行：%+v", len(runs), runs)
+	if len(runs) != 3 {
+		t.Fatalf("三个回合应各留一行 runs，得到 %d 行：%+v", len(runs), runs)
 	}
 	bySeq := map[int]store.Run{}
 	for _, r := range runs {
 		bySeq[r.TurnSeq] = r
 	}
 	first, ok1 := bySeq[1]
-	second, ok2 := bySeq[2]
-	if !ok1 || !ok2 {
-		t.Fatalf("回合序号应依次为 1、2，实际：%+v", bySeq)
+	last, ok3 := bySeq[3]
+	if !ok1 || !ok3 {
+		t.Fatalf("回合序号应依次为 1、2、3，实际：%+v", bySeq)
 	}
-	if first.Status != store.RunOK || second.Status != store.RunOK {
-		t.Errorf("两回合都正常完成应为 ok，得到 first=%s second=%s", first.Status, second.Status)
+	if first.Status != store.RunOK || last.Status != store.RunOK {
+		t.Errorf("各回合都正常完成应为 ok，得到 first=%s last=%s", first.Status, last.Status)
 	}
-	if first.ThreadID == "" || first.ThreadID != second.ThreadID {
-		t.Errorf("续跑应在原线程：首回合线程 %q，续跑线程 %q", first.ThreadID, second.ThreadID)
+	if first.ThreadID == "" || first.ThreadID != last.ThreadID {
+		t.Errorf("续跑应在原线程：首回合线程 %q，续跑线程 %q", first.ThreadID, last.ThreadID)
 	}
-	t.Logf("回合序号 1→2，线程均 %s（无新线程）", first.ThreadID)
+	t.Logf("回合序号 1→3，线程均 %s（无新线程）", first.ThreadID)
 }
 
 // lostResumeDriver 复刻真 codex 的上下文丢失：OpenThread 落会话映射，Resume 时把线程标 lost 并返回
@@ -120,6 +121,8 @@ func TestGateRetryContextLostLeavesTicketProcessable(t *testing.T) {
 		},
 		Holder:   "test",
 		LeaseTTL: time.Minute,
+		// -1＝未配置，沿用默认重试上限（#114 起 0 表示明确不回灌）。
+		GateRetryLimit: -1,
 		NewDriver: func(_ string, _ int) harness.Driver {
 			f := harnesstest.New()
 			f.OnTurn = func(ws string) error { return writeGateHandoff(t, ws, remote) }
@@ -149,21 +152,22 @@ func TestGateRetryContextLostLeavesTicketProcessable(t *testing.T) {
 	}
 	t.Logf("票状态保持 %q（可处理，未推进 done）", gi.Status)
 
-	// 两个回合各一行：首回合 ok，续跑回合 failed/resume_lost，且都在原线程上。
+	// 每个回合各一行：首回合 ok、自审回合与门禁回灌回合 failed/resume_lost，且都在原线程上。
+	// #114 起自审在主流程真跑，续跑丢上下文时自审那一轮先记 failed，门禁回灌再记一行。
 	runs, err := st.ListRuns(ctx, store.RunFilter{IssueID: "file:110"})
 	if err != nil {
 		t.Fatalf("列运行失败：%v", err)
 	}
-	if len(runs) != 2 {
-		t.Fatalf("应有两行 runs（首回合 + 续跑），得到 %d：%+v", len(runs), runs)
+	if len(runs) != 3 {
+		t.Fatalf("应有三行 runs（首回合 + 自审 + 门禁回灌），得到 %d：%+v", len(runs), runs)
 	}
 	bySeq := map[int]store.Run{}
 	for _, r := range runs {
 		bySeq[r.TurnSeq] = r
 	}
-	lost, ok := bySeq[2]
+	lost, ok := bySeq[3]
 	if !ok {
-		t.Fatalf("续跑回合应为 turn_seq=2，实际：%+v", bySeq)
+		t.Fatalf("门禁回灌回合应为 turn_seq=3，实际：%+v", bySeq)
 	}
 	if lost.Status != store.RunFailed || lost.ExitReason != "resume_lost" {
 		t.Errorf("续跑回合应 failed/resume_lost，得到 status=%s exit_reason=%s", lost.Status, lost.ExitReason)
