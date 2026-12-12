@@ -17,7 +17,7 @@ func TestEverySubcommandHelpDoesNotExecute(t *testing.T) {
 
 	commands := []string{
 		"init", "doctor", "serve", "status", "issue", "dispatch",
-		"project", "run", "inbox", "workspace", "role",
+		"project", "run", "inbox", "workspace", "role", "version",
 	}
 	for _, cmd := range commands {
 		for _, flag := range []string{"--help", "-h"} {

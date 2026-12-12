@@ -653,4 +653,15 @@ func TestCLILocalCommandsJSON(t *testing.T) {
 		}
 	}
 	t.Logf("doctor --json 退出码 %d，%d 项", code, len(checks))
+
+	out, code = runMuseyProc(t, bin, cwd, env, "version", "--json")
+	if code != 0 {
+		t.Fatalf("version --json 应退出 0，得到 %d：%s", code, out)
+	}
+	var ver struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal([]byte(out), &ver); err != nil || ver.Version == "" {
+		t.Fatalf("version --json 应是 {\"version\":\"...\"}：%v\n%s", err, out)
+	}
 }

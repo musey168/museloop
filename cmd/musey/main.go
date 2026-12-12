@@ -53,7 +53,7 @@ func main() {
 	}
 	switch os.Args[1] {
 	case "version", "--version", "-v":
-		fmt.Println("musey", version)
+		runVersion(os.Args[2:])
 	case "init":
 		runInit(os.Args[2:])
 	case "doctor":
@@ -100,7 +100,7 @@ func usage() {
   inbox    待确认收件箱：列出与答复（inbox list / approve / reject / rerun）
   workspace 工作区列表与清理（workspace list / clean，清前先跑 before_remove 钩子）
   role     角色列表与详情（role list / show）
-  version  打印版本`)
+  version  打印版本（可加 --json）`)
 }
 
 // handledCommandHelp 识别 `musey <命令> [子命令] --help/-h`：命中已知命令时打印其用法并返回 true，
@@ -158,8 +158,30 @@ func commandUsage(cmd string) (string, bool) {
 		return "用法：musey workspace list [--json] | musey workspace clean [--json]\n", true
 	case "role":
 		return "用法：musey role list [--json] | musey role show <名字> [--json]\n经 HTTP 调 GET /api/v1/roles，列出仓库层与个人层角色（同名个人层覆盖仓库层），并标出角色来自哪一层。\n", true
+	case "version":
+		return "用法：musey version [--json]\n打印版本；--json 输出 {\"version\":\"...\"}。\n", true
 	}
 	return "", false
+}
+
+// runVersion 打印版本；--json 给脚本可解析的对象。纯本地命令，无对应接口。
+func runVersion(args []string) {
+	asJSON := false
+	for _, a := range args {
+		switch a {
+		case "--json":
+			asJSON = true
+		default:
+			failUsage(args, "未知参数："+a, "musey version [--json]")
+		}
+	}
+	if asJSON {
+		printJSON(struct {
+			Version string `json:"version"`
+		}{version})
+		return
+	}
+	fmt.Println("musey", version)
 }
 
 func runInit(args []string) {
