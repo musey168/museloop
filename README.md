@@ -9,25 +9,6 @@ English version: [README.en.md](README.en.md)
 
 ![museloop 架构图](images/architecture.svg)
 
-调度内核在中间：任务源被同步进来，内核给每张票建一个隔离的 worktree 和一条 Codex 会话，
-执行层去干活；四层验证和回灌重试把反馈自动送回原线程；所有动作留痕到观察面。
-
-## 现在什么状态
-
-规格已定稿，代码在按五段交付推进。**阶段一闭环主干与阶段二验证反馈的主体已合入 `dev`。**
-
-| 阶段 | 内容 | 状态 |
-|---|---|---|
-| 规格 | 五段交付的边界与验收 | 完成（见 `docs/规格-总览.md`） |
-| 一、闭环主干 | 存储、工单模型、GitHub/GitLab 适配器、认领租约、派工、worktree 隔离、app-server 驱动 | 主体完成（GitLab 真实写回待凭据） |
-| 二、验证与反馈 | 四层验证、7 类反应、人工门、待确认收件箱 | 主体完成（反应探测器与重试升级在建） |
-| 三、界面与账本 | dashboard、JSON API、Prometheus、成本账本 | 接口契约已定并统一，界面在建 |
-| 四、编排进阶 | 软派发、定时任务、角色、条件路由、对话直启、LOOP 模板 | 待开工 |
-| 五、补齐与生产化 | 其余五种任务源、崩溃恢复、安装发布 | 待开工 |
-
-验收入口：`scripts/acceptance.sh`（一条命令跑完静态检查、单元与契约、故意失败反例、
-真实闭环 e2e、GitLab 策略）。逐票对照见 `docs/验收对照表.md`。
-
 ## 特点
 
 - **单二进制，不依赖容器**：不用 Docker，不依赖常驻数据库服务，直接用 git、codex CLI、ssh/gh。
@@ -37,8 +18,6 @@ English version: [README.en.md](README.en.md)
 - **人机边界清楚**：agent 不阻塞等人，需要人时进「待确认收件箱」。
 
 ## 命令
-
-命令名是 `musey`（产品名是 museloop，命令取短）。
 
 | 命令 | 作用 | 阶段 |
 |---|---|---|
@@ -60,37 +39,6 @@ English version: [README.en.md](README.en.md)
 | `musey cost report` | 成本报表 | 三 |
 | `musey pricing update\|show` | 价格表 | 三 |
 | `musey upgrade` | 查新版 | 五 |
-
-「阶段」列标出该命令所属的交付段；已实现范围以 `dev` 分支为准。
-完整命令表见 `docs/规格-接口.md`。
-
-## 文档
-
-规格、决策记录与协作约定只保留在工作副本，不随仓库发布；下列路径供本地查阅。
-
-| 文件 | 内容 |
-|---|---|
-| `docs/规格-总览.md` | 边界、组成、五段交付、硬约束、不做清单 |
-| `docs/功能规格.md` | 逐条功能与验收标准 |
-| `docs/规格-架构.md` | 组件、目录结构、关键时序、并发模型 |
-| `docs/规格-数据表.md` | SQLite 表清单与索引 |
-| `docs/规格-接口.md` | CLI 命令表、HTTP 接口表、Prometheus 指标、OpenAPI |
-| `docs/规格-界面.md` | dashboard 页面清单 |
-| `docs/功能选型.md` | 每条功能取自 Sortie 还是 LoopForge |
-| `docs/adr/` | 架构决策记录 |
-| `GLOSSARY.md` | 术语表 |
-
-## 借鉴来源
-
-功能设计参考了三个开源项目，代码与规格按各自许可证处理：
-
-- [Sortie](https://github.com/sortie-ai/sortie)（Apache-2.0）—— 反馈回灌、Codex 协议接入、成本刹车
-- [LoopForge](https://github.com/Tencent/LoopForge)（MIT）—— 流程编排、角色、人工门、审批收件箱
-- [OpenAI Symphony](https://github.com/openai/symphony)（Apache-2.0）—— 编排循环的规格、
-  仓库内策略文件（它的 `WORKFLOW.md` ↔ 我们的仓库层 `museloop.yaml`）、可观测性要求；
-  它是 Elixir 参考实现，功能层面我们没有直接采用，只作规格参照
-
-参考仓库在仓库外 `~/Desktop/museloop-ref/`，只读。抄用其规格或逻辑时按许可证要求注明来源。
 
 ## 许可证
 

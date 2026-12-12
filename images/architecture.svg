@@ -92,7 +92,6 @@ text{fill:#f1efe9}
 
 <rect class="core" x="250" y="68" width="460" height="316" rx="22"/>
 <text x="272" y="103" class="ct">museloop 引擎</text>
-<text x="688" y="101" class="cs" text-anchor="end">单二进制 · 无容器依赖 · 127.0.0.1:7878</text>
 <rect class="duty" x="268" y="116" width="424" height="52" rx="10"/>
 <text x="480" y="139" class="cn" text-anchor="middle">调度内核</text>
 <text x="480" y="158" class="cd" text-anchor="middle">认领租约 → worktree 隔离 → 派工 → 四层验证 → 回灌重试</text>
@@ -161,8 +160,7 @@ text{fill:#f1efe9}
 <text x="232" y="415" class="l" text-anchor="end">人工放行</text>
 
 <rect class="plug" x="22" y="584" width="916" height="72" rx="14"/>
-<text x="40" y="614" class="h2">一张票的闭环</text>
-<text x="40" y="636" class="s">全程留痕：谁领的 · 跑了什么 · 花多少钱</text>
+<text x="40" y="628" class="h2">一张票的闭环</text>
 <rect class="item" x="260" y="602" width="106" height="36" rx="8"/>
 <text x="313" y="625" class="r" text-anchor="middle">捡票</text>
 <path class="flow" d="M367 620H395"/>
