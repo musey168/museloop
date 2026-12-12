@@ -41,8 +41,10 @@ func TestLoopGlobalLimitPeak(t *testing.T) {
 	wsRoot := filepath.Join(t.TempDir(), "ws")
 
 	var cur, peak int32
+	meet := rendezvous(2, 30*time.Second)
 	onTurn := func(string) error {
 		raiseMax(&peak, atomic.AddInt32(&cur, 1))
+		meet() // 等第二个 agent 进场：峰值断言不依赖机器负载下的调度快慢
 		time.Sleep(40 * time.Millisecond)
 		atomic.AddInt32(&cur, -1)
 		return nil
@@ -56,9 +58,11 @@ func TestLoopGlobalLimitPeak(t *testing.T) {
 		t.Fatalf("NewLoop 失败：%v", err)
 	}
 
-	runCtx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	loop.Run(runCtx)
+	// 等 5 张票都跑完（而不是等固定 1 秒）：固定预算在负载高时活跑不完，票停在 claimed 就误报失败。
+	loopRunUntil(t, loop, 3*time.Minute, func() bool {
+		return loop.Metrics().Snapshot().Dispatches >= 5 &&
+			allSettled(ctx, st, "file:1", "file:2", "file:3", "file:4", "file:5")
+	})
 
 	if got := atomic.LoadInt32(&peak); got > 2 {
 		t.Fatalf("全局上限 2 时在跑峰值不应超过 2，实测 %d", got)
@@ -106,9 +110,11 @@ func TestLoopStateBucketLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLoop 失败：%v", err)
 	}
-	runCtx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	loop.Run(runCtx)
+	// 等 3 张票都跑完（而不是等固定 1 秒）。
+	loopRunUntil(t, loop, 3*time.Minute, func() bool {
+		return loop.Metrics().Snapshot().Dispatches >= 3 &&
+			allSettled(ctx, st, "file:1", "file:2", "file:3")
+	})
 
 	if got := atomic.LoadInt32(&peak); got != 1 {
 		t.Fatalf("状态桶 todo=1 时峰值并发应为 1，实测 %d", got)
@@ -142,9 +148,11 @@ func TestLoopPerHostLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLoop 失败：%v", err)
 	}
-	runCtx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	loop.Run(runCtx)
+	// 等 3 张票都跑完（而不是等固定 1 秒）。
+	loopRunUntil(t, loop, 3*time.Minute, func() bool {
+		return loop.Metrics().Snapshot().Dispatches >= 3 &&
+			allSettled(ctx, st, "file:1", "file:2", "file:3")
+	})
 
 	if got := atomic.LoadInt32(&peak); got != 1 {
 		t.Fatalf("本机上限 1 时峰值并发应为 1，实测 %d", got)
@@ -190,6 +198,7 @@ func TestLoopTwoProjectIsolation(t *testing.T) {
 	cur := map[string]int{}
 	perPeak := map[string]int{}
 	var overall, overallPeak int32
+	meet := rendezvous(2, 30*time.Second)
 	onTurn := func(wsPath string) error {
 		proj := projOf[filepath.Base(wsPath)]
 		raiseMax(&overallPeak, atomic.AddInt32(&overall, 1))
@@ -199,6 +208,7 @@ func TestLoopTwoProjectIsolation(t *testing.T) {
 			perPeak[proj] = cur[proj]
 		}
 		mu.Unlock()
+		meet() // 等另一个项目的 agent 进场：总峰值断言不依赖机器负载下的调度快慢
 		time.Sleep(60 * time.Millisecond)
 		mu.Lock()
 		cur[proj]--
@@ -234,9 +244,11 @@ func TestLoopTwoProjectIsolation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewLoop 失败：%v", err)
 	}
-	runCtx, cancel := context.WithTimeout(ctx, time.Second)
-	defer cancel()
-	loop.Run(runCtx)
+	// 等两张票都跑完（而不是等固定 1 秒）。
+	loopRunUntil(t, loop, 3*time.Minute, func() bool {
+		return loop.Metrics().Snapshot().Dispatches >= 2 &&
+			allSettled(ctx, st, "file:1", "file:2")
+	})
 
 	// 工单按仓库归到各自项目。
 	for id, wantProj := range map[string]string{"file:1": "proj-a", "file:2": "proj-b"} {

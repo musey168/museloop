@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -93,6 +94,78 @@ func loopTestConfig(t *testing.T, st *store.Store, remote, tasksDir, wsRoot stri
 			}
 			return f
 		},
+	}
+}
+
+// loopRunUntil 跑主循环直到 cond 成立就停：用「等条件成立」代替「等固定时长」。
+//
+// 为什么这么改：这些用例原来用 1 秒 / 800ms 的固定预算收尾。固定预算把「真实活」
+// （建 worktree、跑门禁、算指纹、读交接）的耗时也压进预算里，机器负载高时活跑不完，
+// 票还停在 claimed，用例就误报失败——已实测复现（负载下 file:2 与 file:3~5 停在 claimed）。
+// 改成等条件成立后，耗时只取决于行为本身；deadline 只是兜底（条件迟迟不成立才判失败）。
+func loopRunUntil(t *testing.T, loop *Loop, deadline time.Duration, cond func() bool) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		loop.Run(ctx)
+	}()
+	expired := time.After(deadline)
+	for {
+		if cond() {
+			break
+		}
+		select {
+		case <-expired:
+			cancel()
+			<-done
+			t.Fatalf("等待主循环达成目标状态超时（%s）", deadline)
+			return
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	cancel()
+	<-done
+}
+
+// allSettled 报告这些票是否都已走到终态（waiting_human / done / failed / closed）。
+//
+// 等终态而不是只等 waiting_human：票真跑挂了（failed）时也该结束等待，
+// 让原来的断言照常报出真实状态（"应推进到 waiting_human，得到 failed"），
+// 而不是干等到超时、报一句没头没脑的等待超时。
+func allSettled(ctx context.Context, st *store.Store, ids ...string) bool {
+	for _, id := range ids {
+		gi, err := st.GetIssue(ctx, id)
+		if err != nil {
+			return false
+		}
+		switch gi.Status {
+		case "waiting_human", "done", "failed", "closed":
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// rendezvous 返回一个「等 n 个 agent 同时在跑」的会合函数：第 n 个到达时放行所有人。
+//
+// 用在「峰值应达到 N」的断言上：计数先加、再会合，保证第二个 agent 的计数发生在第一个
+// agent 减计数之前，峰值就不再取决于机器负载下的调度快慢。上限坏掉时只有一个人会来，
+// 等超时才放行，峰值断言照常报红（绝不挂死）。
+func rendezvous(n int, timeout time.Duration) func() {
+	var arrived int32
+	release := make(chan struct{})
+	var once sync.Once
+	return func() {
+		if int(atomic.AddInt32(&arrived, 1)) >= n {
+			once.Do(func() { close(release) })
+		}
+		select {
+		case <-release:
+		case <-time.After(timeout):
+		}
 	}
 }
 
@@ -246,9 +319,12 @@ func TestLoopSerialDispatch(t *testing.T) {
 		t.Fatalf("NewLoop 失败：%v", err)
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 800*time.Millisecond)
-	defer cancel()
-	loop.Run(ctx) // 约 800ms 后返回（ctx 取消后等待在跑的派工收尾）
+	// 等两张票都跑完（而不是等固定时长）：固定 800ms 预算在机器负载高时活跑不完，
+	// 票还停在 claimed 就误报失败。峰值断言本身不受影响：上限 1 时同时只可能有 1 个。
+	loopRunUntil(t, loop, 2*time.Minute, func() bool {
+		return loop.Metrics().Snapshot().Dispatches >= 2 &&
+			allSettled(context.Background(), st, "file:1", "file:2")
+	})
 
 	if got := atomic.LoadInt32(&maxSeen); got != 1 {
 		t.Errorf("默认串行派工，同时最多应只有 1 个 agent，实测峰值 %d", got)

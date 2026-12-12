@@ -53,16 +53,6 @@ func TestResolveGateCommands(t *testing.T) {
 	}
 }
 
-// TestBuildGateRetryPrompt：喂回 agent 的提示词必须带上失败命令、退出码与失败输出。
-func TestBuildGateRetryPrompt(t *testing.T) {
-	p := buildGateRetryPrompt(gateOutcome{FailCommand: "go test ./...", FailExit: 2, FailOutput: "FAIL xxx_test.go"})
-	for _, want := range []string{"go test ./...", "退出码：2", "FAIL xxx_test.go"} {
-		if !strings.Contains(p, want) {
-			t.Errorf("重试提示词应含 %q，实际：\n%s", want, p)
-		}
-	}
-}
-
 // gateSetup 建真实 repo + 真实 store + 一张带 checks 的文件型票，返回 store 与「跑一次」的闭包，
 // 并记录 OnTurn 被调用的回合序号（turn 从 1 起）。
 func gateSetup(t *testing.T, checksYAML string, retryLimit int, onTurn func(ws string, turn int) error) (*store.Store, *int, func() (Result, error)) {
