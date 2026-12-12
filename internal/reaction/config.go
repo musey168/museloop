@@ -131,8 +131,10 @@ func (r *Runtime) Rebuild(ctx context.Context) (int, error) {
 	if err != nil {
 		return resumed, err
 	}
-	log.Printf("重启重建待处理反应：恢复 %d 条（最近 %.0f 天活动窗口内），窗口外关停 %d 条",
-		resumed, RebuildWindow.Hours()/24, dropped)
+	if resumed > 0 || dropped > 0 {
+		log.Printf("重启重建待处理反应：恢复 %d 条（最近 %.0f 天活动窗口内），窗口外关停 %d 条",
+			resumed, RebuildWindow.Hours()/24, dropped)
+	}
 	return resumed, nil
 }
 

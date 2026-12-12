@@ -478,6 +478,102 @@ func TestReloadConcurrentWithTick(t *testing.T) {
 	wg.Wait()
 }
 
+// 挂接后的实际行为：Pass 每跳先热重载一次（改完配置下一个 tick 即生效），
+// 并在第一跳做一次重启重建。组合根只要给 Runtime 装上 ReloadFrom，其余不用管。
+func TestPassAppliesReloadedConfigAndRebuildsOnce(t *testing.T) {
+	ctx := context.Background()
+	st := newReactionStore(t)
+	clk := newClock()
+	iss := seedReactionIssue(t, st, "o/r#124pass", "code")
+
+	dir := t.TempDir()
+	user := filepath.Join(dir, "user.yaml")
+	repo := filepath.Join(dir, "repo.yaml")
+	writeReactionFile(t, repo, "reactions:\n  ci_failure:\n    interval_ms: 60000\n")
+	loader := func() (map[string]config.ReactionSetting, error) {
+		c, err := config.Load(user, repo)
+		if err != nil {
+			return nil, err
+		}
+		return c.Reactions, nil
+	}
+	settings, err := loader()
+	if err != nil {
+		t.Fatalf("初始加载失败：%v", err)
+	}
+	det := &fakeDetector{kind: KindCIFailure}
+	rt, err := New(Config{Store: st, Now: clk.Now,
+		Policies: PoliciesFromConfig(settings), ReloadFrom: loader})
+	if err != nil {
+		t.Fatalf("构造运行时失败：%v", err)
+	}
+	if err := rt.Register(det); err != nil {
+		t.Fatalf("注册探测器失败：%v", err)
+	}
+
+	// 第 1 跳：旧配置（60s）下探测 1 次，并把下次排到 +60s。
+	if _, err := rt.Pass(ctx); err != nil {
+		t.Fatalf("首跳失败：%v", err)
+	}
+	if got := len(det.callsFor(iss.ID)); got != 1 {
+		t.Fatalf("首跳应探测 1 次，得到 %d", got)
+	}
+
+	// 真改配置文件：周期 60s → 10s，不动引擎。
+	writeReactionFile(t, repo, "reactions:\n  ci_failure:\n    interval_ms: 10000\n")
+	clk.Advance(time.Minute)
+	if _, err := rt.Pass(ctx); err != nil { // 第 2 跳：热重载后按新 10s 周期排程
+		t.Fatalf("第二跳失败：%v", err)
+	}
+	clk.Advance(10 * time.Second)
+	if _, err := rt.Pass(ctx); err != nil { // 第 3 跳：新周期到期
+		t.Fatalf("第三跳失败：%v", err)
+	}
+	if got := len(det.callsFor(iss.ID)); got != 3 {
+		t.Fatalf("改配置后不重启，下一个 tick 即按新周期生效，应共探测 3 次，得到 %d", got)
+	}
+
+	// 坏配置：报错但引擎继续按上一份好配置跑。
+	writeReactionFile(t, repo, "reactions:\n  ci_failure:\n    interval_ms: -1\n")
+	clk.Advance(10 * time.Second)
+	if _, err := rt.Pass(ctx); err != nil {
+		t.Fatalf("坏配置时引擎应继续跑：%v", err)
+	}
+	if rt.LastReloadError() == nil {
+		t.Fatalf("应记下最近一次重载错误")
+	}
+	if got := len(det.callsFor(iss.ID)); got != 4 {
+		t.Fatalf("保留旧 10s 周期，应再探测 1 次共 4 次，得到 %d", got)
+	}
+}
+
+// 首跳做一次重启重建：窗口外的旧反应被关停，不会每跳重复刷。
+func TestPassRebuildsOnlyOnce(t *testing.T) {
+	ctx := context.Background()
+	st := newReactionStore(t)
+	now := time.Now().UTC()
+	old := now.Add(-40 * 24 * time.Hour)
+	if _, err := st.EnsureReaction(ctx, "github:o/r#124oldpass", string(KindCIFailure), true, old); err != nil {
+		t.Fatalf("登记久远反应失败：%v", err)
+	}
+	rt, err := New(Config{Store: st, Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatalf("构造运行时失败：%v", err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := rt.Pass(ctx); err != nil {
+			t.Fatalf("第 %d 跳失败：%v", i+1, err)
+		}
+	}
+	rec, ok, err := st.GetReaction(ctx, "github:o/r#124oldpass", string(KindCIFailure))
+	if err != nil || !ok {
+		t.Fatalf("读反应失败：ok=%v err=%v", ok, err)
+	}
+	if rec.Enabled {
+		t.Fatalf("窗口外的久远反应应在首跳重建时被关停")
+	}
+}
+
 func openReactionDB(t *testing.T, path string) *store.Store {
 	t.Helper()
 	st, err := store.Open(context.Background(), path)

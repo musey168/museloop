@@ -59,6 +59,9 @@ type Config struct {
 	Escalate EscalateFunc
 	// BatchLimit 是每类每跳最多处理多少条到期反应；<=0 用默认 100。
 	BatchLimit int
+	// ReloadFrom 是每跳重读反应配置的入口（#124）。非空时 Pass 每跳先热重载一次：
+	// 改完配置下一个 tick 即生效；读失败保留上次可用配置，引擎照常跑。
+	ReloadFrom ConfigLoader
 }
 
 // Report 是一跳的产出，供日志与指标（#125）读取。
@@ -89,12 +92,14 @@ type Runtime struct {
 	fire       FireFunc
 	escalate   EscalateFunc
 	batchLimit int
+	reloadFrom ConfigLoader
 
 	// 热重载（#124）：policies 整体快照替换，读写同一把 reloadMu，读方永远拿到完整一份。
 	// 与下面管探测器的 mu 分开，热重载不与探测器注册互相阻塞。
 	reloadMu      sync.RWMutex
 	policies      map[Kind]Policy
 	lastReloadErr error
+	rebuilt       bool
 
 	mu        sync.RWMutex
 	detectors map[Kind]Detector
@@ -121,6 +126,7 @@ func New(c Config) (*Runtime, error) {
 		fire:       c.Fire,
 		escalate:   c.Escalate,
 		batchLimit: limit,
+		reloadFrom: c.ReloadFrom,
 		detectors:  map[Kind]Detector{},
 	}, nil
 }
