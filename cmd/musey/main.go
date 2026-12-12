@@ -26,6 +26,7 @@ import (
 	"github.com/musey168/museloop/internal/harness/codex"
 	"github.com/musey168/museloop/internal/pricing"
 	"github.com/musey168/museloop/internal/repo"
+	"github.com/musey168/museloop/internal/role"
 	"github.com/musey168/museloop/internal/scheduler"
 	"github.com/musey168/museloop/internal/server"
 	"github.com/musey168/museloop/internal/store"
@@ -72,6 +73,8 @@ func main() {
 		runRun(os.Args[2:])
 	case "workspace":
 		runWorkspace(os.Args[2:])
+	case "role":
+		runRole(os.Args[2:])
 	case "help", "-h", "--help":
 		usage()
 	default:
@@ -94,6 +97,7 @@ func usage() {
   project  项目列表、详情与归档（project list / show / archive）
   run      运行历史：列表、详情与实时跟随（run list / show / watch）
   workspace 工作区列表与清理（workspace list / clean，清前先跑 before_remove 钩子）
+  role     角色列表与详情（role list / show）
   version  打印版本`)
 }
 
@@ -133,6 +137,8 @@ func commandUsage(cmd string) (string, bool) {
 		return "用法：musey run list [--issue --status --limit] [--json] | musey run show <运行ID> [--json] | musey run watch <运行ID>\n", true
 	case "workspace":
 		return "用法：musey workspace list [--json] | musey workspace clean [--json]\n", true
+	case "role":
+		return "用法：musey role list [--json] | musey role show <名字> [--json]\n列出仓库层与个人层角色（同名个人层覆盖仓库层），并标出角色来自哪一层。\n", true
 	}
 	return "", false
 }
@@ -230,6 +236,8 @@ func runServe() {
 
 	engine := server.NewEngine(version)
 	engine.SetStore(st)
+	// 角色两层目录（ADR 0010）：GET /api/v1/roles 用仓库层 <仓库>/roles 与个人层 ~/.museloop/roles。
+	engine.SetRoleDirs(cfg.Roles.RepoDir, cfg.Roles.PersonalDir)
 	// 成本刹车：真实账本 + 配置阈值（全局 + 各项目预算 + 单票 Extra），供派工准入与状态接口共用。
 	brake := buildBrake(cfg, st)
 	price := loadPricingTable()
@@ -1685,4 +1693,159 @@ func runWorkspaceClean(args []string) {
 	for _, p := range rep.Unanchored {
 		fmt.Printf("  - %s\n", p)
 	}
+}
+
+// ===== role 子命令（本地读取角色文件，不经引擎；与 GET /api/v1/roles 共用 internal/role）=====
+
+// runRole 分派 role 子命令：list / show。
+func runRole(args []string) {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "用法：musey role list [--json] | musey role show <名字> [--json]")
+		os.Exit(1)
+	}
+	switch args[0] {
+	case "list":
+		runRoleList(args[1:])
+	case "show":
+		runRoleShow(args[1:])
+	case "-h", "--help":
+		if text, ok := commandUsage("role"); ok {
+			fmt.Print(text)
+		}
+	default:
+		fmt.Fprintf(os.Stderr, "未知子命令：musey role %s（可用 list / show）\n", args[0])
+		os.Exit(1)
+	}
+}
+
+// loadRolesFromConfig 按当前仓库与用户层配置解析角色两层目录并加载。
+func loadRolesFromConfig() ([]role.Role, error) {
+	cwd, _ := os.Getwd()
+	cfg, err := config.Load(config.UserConfigPath(), config.RepoConfigPath(cwd))
+	if err != nil {
+		return nil, fmt.Errorf("读取配置失败：%w", err)
+	}
+	return role.Load(cfg.Roles.RepoDir, cfg.Roles.PersonalDir)
+}
+
+// runRoleList 列出两层角色，标出名字、来源层与文件路径。
+func runRoleList(args []string) {
+	asJSON := false
+	for _, a := range args {
+		switch a {
+		case "--json":
+			asJSON = true
+		case "-h", "--help":
+			if text, ok := commandUsage("role"); ok {
+				fmt.Print(text)
+			}
+			return
+		default:
+			fmt.Fprintf(os.Stderr, "未知参数：%s\n", a)
+			os.Exit(1)
+		}
+	}
+	roles, err := loadRolesFromConfig()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "加载角色失败："+err.Error())
+		os.Exit(1)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(roles, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	if len(roles) == 0 {
+		fmt.Println("没有角色")
+		return
+	}
+	for _, r := range roles {
+		fmt.Printf("%s\t%s\t%s\n", r.Name, layerLabel(r.Layer), r.Path)
+	}
+}
+
+// runRoleShow 显示单个角色详情（个人层优先）。
+func runRoleShow(args []string) {
+	asJSON := false
+	name := ""
+	for _, a := range args {
+		switch a {
+		case "--json":
+			asJSON = true
+		case "-h", "--help":
+			if text, ok := commandUsage("role"); ok {
+				fmt.Print(text)
+			}
+			return
+		default:
+			if name == "" {
+				name = a
+			} else {
+				fmt.Fprintf(os.Stderr, "多余参数：%s\n", a)
+				os.Exit(1)
+			}
+		}
+	}
+	if name == "" {
+		fmt.Fprintln(os.Stderr, "用法：musey role show <名字> [--json]")
+		os.Exit(1)
+	}
+	cwd, _ := os.Getwd()
+	cfg, err := config.Load(config.UserConfigPath(), config.RepoConfigPath(cwd))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "读取配置失败："+err.Error())
+		os.Exit(1)
+	}
+	r, err := role.LoadOne(cfg.Roles.RepoDir, cfg.Roles.PersonalDir, name)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "加载角色失败："+err.Error())
+		os.Exit(1)
+	}
+	if asJSON {
+		out, _ := json.MarshalIndent(r, "", "  ")
+		fmt.Println(string(out))
+		return
+	}
+	outputRole(r)
+}
+
+// outputRole 打印角色详情的中文可读版。
+func outputRole(r role.Role) {
+	fmt.Printf("角色：%s\n来源：%s\n文件：%s\n", r.Name, layerLabel(r.Layer), r.Path)
+	fmt.Printf("提示词：\n%s\n", strings.TrimRight(r.Prompt, "\n"))
+	if len(r.Rules) > 0 {
+		fmt.Println("规则：")
+		for _, rule := range r.Rules {
+			fmt.Printf("  - %s\n", rule)
+		}
+	}
+	if len(r.Artifacts) > 0 {
+		fmt.Println("产物要求：")
+		for _, a := range r.Artifacts {
+			req := ""
+			if a.Required {
+				req = "（必需）"
+			}
+			fmt.Printf("  - %s → %s%s\n", a.Name, a.Path, req)
+		}
+	}
+	if len(r.Gates) > 0 {
+		fmt.Println("门禁清单：")
+		for _, g := range r.Gates {
+			fmt.Printf("  - %s：%s\n", g.Name, strings.Join(g.Commands, "；"))
+		}
+	}
+	fmt.Printf("续跑策略：回合上限 %d，评审上限 %d，用尽后 %s\n",
+		r.Retry.MaxTurns, r.Retry.MaxReviews, orDash(r.Retry.OnExhausted))
+}
+
+// layerLabel 把来源层转成中文展示。
+func layerLabel(l role.Layer) string {
+	switch l {
+	case role.LayerPersonal:
+		return "个人层"
+	case role.LayerRepo:
+		return "仓库层"
+	}
+	return string(l)
 }

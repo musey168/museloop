@@ -27,6 +27,9 @@ type Engine struct {
 	cleaner WorkspaceCleaner     // 工作区清理能力；nil 时清理接口返回 503
 	brake   *scheduler.CostBrake // 成本刹车判定；nil 时项目列表不带刹车状态
 
+	roleRepoDir     string // 仓库层角色目录（ADR 0010）；空表示未接线
+	rolePersonalDir string // 个人层角色目录（ADR 0010）；空表示未接线
+
 	mu       sync.Mutex
 	status   string
 	lastTick time.Time
@@ -105,6 +108,7 @@ func (e *Engine) Handler() http.Handler {
 	mux.HandleFunc("/api/v1/costs/brake", e.handleCostBrake)
 	mux.HandleFunc("/api/v1/workspaces", e.handleWorkspaceList)
 	mux.HandleFunc("/api/v1/workspaces/clean", e.handleWorkspaceClean)
+	mux.HandleFunc("/api/v1/roles", e.handleRoleList)
 	// 兜底：未命中的路径统一走 404 错误体，而不是 Go 默认的纯文本。
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		WriteError(w, NewAPIError(CatNotFound, "not_found",
