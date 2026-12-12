@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -13,9 +14,12 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/musey168/museloop/internal/model"
+	"github.com/musey168/museloop/internal/server"
 	"github.com/musey168/museloop/internal/store"
+	"github.com/musey168/museloop/internal/workspace"
 )
 
 // --json 的输出必须与对应接口返回一致：真起引擎 + 真跑 musey 子进程，
@@ -149,6 +153,122 @@ func TestCLIJSONMatchesAPI(t *testing.T) {
 		})
 	}
 	_ = inboxID
+}
+
+// workspace clean --json：真删一个终态工单的工作区，报告结构齐全、可被脚本解析，且幂等。
+func TestCLIWorkspaceCleanJSONMatchesAPI(t *testing.T) {
+	bin := buildMuseyBinary(t)
+	ctx := context.Background()
+
+	// 造一个真 git 仓库 + 真 worktree，工单已终态，清理应真删掉它。
+	repoDir := t.TempDir()
+	gitRun(t, repoDir, "init", "-q")
+	gitRun(t, repoDir, "config", "user.email", "t@example.com")
+	gitRun(t, repoDir, "config", "user.name", "t")
+	if err := os.WriteFile(filepath.Join(repoDir, "README.md"), []byte("hi\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	gitRun(t, repoDir, "add", ".")
+	gitRun(t, repoDir, "commit", "-q", "-m", "init")
+	wsRoot := t.TempDir()
+	wsPath := filepath.Join(wsRoot, "1")
+	gitRun(t, repoDir, "worktree", "add", "-b", "feat-1", wsPath, "HEAD")
+
+	st, err := store.Open(ctx, filepath.Join(t.TempDir(), "musey.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	if err := st.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	seedContractTicket(t, st, "1", "已完成的票", "done")
+	if err := st.SaveWorkspace(ctx, store.Workspace{
+		IssueID: "1", Path: wsPath, RepoPath: repoDir, Branch: "feat-1", State: "active",
+		CreatedAt: "2026-12-12T00:00:00Z", LastUsedAt: "2026-12-12T00:00:00Z",
+	}); err != nil {
+		t.Fatalf("登记工作区失败：%v", err)
+	}
+	// 引擎按同一套工作区根接线清理能力（与 serve 一致）。
+	eng := server.NewEngine("test")
+	eng.SetStore(st)
+	eng.SetWorkspaceCleaner(func(ctx context.Context) (workspace.CleanReport, error) {
+		return workspace.Clean(ctx, st, wsRoot, workspace.Hooks{})
+	})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: eng.Handler(), ReadHeaderTimeout: 5 * time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	addr := ln.Addr().String()
+
+	out := runJSON(t, bin, addr, "workspace", "clean")
+	// 同一份报告也能从接口拿到：结构与命令输出一致。
+	apiReport := apiPost(t, "http://"+addr, "/api/v1/workspaces/clean")
+	var apiShape map[string]any
+	if err := json.Unmarshal(apiReport, &apiShape); err != nil {
+		t.Fatal(err)
+	}
+	var rep struct {
+		Root    string `json:"root"`
+		Removed []struct {
+			IssueID string `json:"issue_id"`
+			Path    string `json:"path"`
+		} `json:"removed"`
+	}
+	if err := json.Unmarshal(out, &rep); err != nil {
+		t.Fatalf("workspace clean --json 应是清理报告：%v\n%s", err, out)
+	}
+	if len(rep.Removed) != 1 || rep.Removed[0].Path != wsPath {
+		t.Fatalf("应真删掉 %s：%s", wsPath, out)
+	}
+	if _, err := os.Stat(wsPath); !os.IsNotExist(err) {
+		t.Errorf("清理后目录应不存在：%v", err)
+	}
+	// 再清一次：接口与命令都报「已清理」，结构一致（幂等）。
+	again := runJSON(t, bin, addr, "workspace", "clean")
+	var rep2 map[string]any
+	if err := json.Unmarshal(again, &rep2); err != nil {
+		t.Fatal(err)
+	}
+	if removed, _ := rep2["removed"].([]any); len(removed) != 0 {
+		t.Fatalf("第二次清理不应再删：%s", again)
+	}
+	for _, key := range []string{"root", "removed", "skipped", "unanchored"} {
+		if _, ok := apiShape[key]; !ok {
+			t.Errorf("接口清理报告缺少 %s：%s", key, apiReport)
+		}
+	}
+	samePayload(t, again, apiReport)
+}
+
+// apiPost 发一个空体 POST，返回 200 的原始响应。
+func apiPost(t *testing.T, base, path string) []byte {
+	t.Helper()
+	resp, err := http.Post(base+path, "application/json", nil)
+	if err != nil {
+		t.Fatalf("POST %s 失败：%v", path, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("POST %s 状态码 = %d：%s", path, resp.StatusCode, body)
+	}
+	return body
+}
+
+func gitRun(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v 失败：%v\n%s", args, err, out)
+	}
 }
 
 // 写操作 --json：认领 / 释放 / 建票 / 归档 / 收件箱答复，输出与接口写入后的返回一致。
